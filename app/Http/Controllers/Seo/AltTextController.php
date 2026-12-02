@@ -15,8 +15,8 @@ class AltTextController extends BaseSeoController
         try {
             $this->bootProject($project);
 
-            $selectedSc   = $request->input('sc', '');
-            $selectedLang = $request->input('lang', '');
+            $selectedSc   = (string) $request->input('sc', '');
+            $selectedLang = (string) $request->input('lang', '');
             $limit        = (int) $request->input('max', 50);
             $filterType   = $request->input('filter', 'missing');
             $search       = trim((string) $request->input('search', ''));

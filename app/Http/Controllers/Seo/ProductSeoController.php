@@ -18,8 +18,8 @@ class ProductSeoController extends BaseSeoController
         try {
             $this->bootProject($project);
 
-            $selectedSc   = $request->input('sc', '');
-            $selectedLang = $request->input('lang', '');
+            $selectedSc   = (string) $request->input('sc', '');
+            $selectedLang = (string) $request->input('lang', '');
             $limit        = (int) $request->input('max', 50);
             $search       = (string) $request->input('search', '');
             $sort         = (string) $request->input('sort', 'name_asc');

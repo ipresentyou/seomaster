@@ -23,13 +23,6 @@ class ApiCredentialController extends Controller
 
     public function store(Request $request)
     {
-        // Debug: Log all incoming data
-        \Log::info('API Credential Store Request:', [
-            'all_data' => $request->all(),
-            'credentials' => $request->input('credentials'),
-            'provider' => $request->input('provider')
-        ]);
-
         // Normalize openai/gemini credentials from provider-specific field names
         $provider = $request->input('provider');
         if (in_array($provider, ['openai', 'gemini'])) {
@@ -123,8 +116,6 @@ class ApiCredentialController extends Controller
             \Log::info('Shopware API Response:', [
                 'status' => $res->status(),
                 'successful' => $res->successful(),
-                'body' => $res->body(),
-                'json' => $res->json()
             ]);
             
             return $res->successful() && isset($res->json()['access_token']);
