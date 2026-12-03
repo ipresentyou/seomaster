@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 
 class CategorySeoController extends BaseSeoController
 {
+    private const PAGE_SIZES = [25, 50, 100, 250];
+
     public function __construct(private StorefrontScraper $scraper) {}
 
     // ── Index ─────────────────────────────────────────────────────────────────
@@ -21,6 +23,9 @@ class CategorySeoController extends BaseSeoController
             $selectedSc   = (string) $request->input('sc', '');
             $selectedLang = (string) $request->input('lang', '');
             $limit        = (int) $request->input('max', 50);
+            $limit        = in_array($limit, self::PAGE_SIZES, true) ? $limit : 50;
+            $page         = max(1, (int) $request->input('page', 1));
+            $total        = 0;
             $search       = trim((string) $request->input('search', ''));
             $sort         = (string) $request->input('sort', 'name_asc');
 
@@ -34,7 +39,11 @@ class CategorySeoController extends BaseSeoController
             $storefrontDomain = $meta['domains'][$selectedSc][$selectedLang]['url'] ?? '';
             if ($selectedSc && $selectedLang && isset($salesChannels[$selectedSc])) {
                 $navRootId   = $salesChannels[$selectedSc]['navigationCategoryId'] ?? '';
-                $rawCategories = $navRootId ? $this->shopware->getCategories($selectedLang, $navRootId, $limit) : [];
+                $result        = $navRootId
+                    ? $this->shopware->getCategories($selectedLang, $navRootId, $limit, $page, $search, $sort)
+                    : ['data' => [], 'total' => 0];
+                $rawCategories = $result['data'];
+                $total         = $result['total'];
                 $categoryIds = array_column($rawCategories, 'id');
                 $seoUrls     = $categoryIds ? $this->shopware->getSeoUrls($categoryIds, $selectedSc, $selectedLang) : [];
                 $base        = $meta['domains'][$selectedSc][$selectedLang]['url'] ?? '';
@@ -46,7 +55,7 @@ class CategorySeoController extends BaseSeoController
             $otherLangStatuses = [];
             foreach ($domainLangIds as $otherLangId) {
                 if ($otherLangId === $selectedLang) continue;
-                $otherRaw = $navRootId ? $this->shopware->getCategories($otherLangId, $navRootId, $limit) : [];
+                $otherRaw = $this->shopware->getCategoriesByIds($otherLangId, $categoryIds);
                 foreach ($otherRaw as $c) {
                     $b = $c;
                     $otherLangStatuses[$c['id']][$otherLangId] = [
@@ -61,8 +70,6 @@ class CategorySeoController extends BaseSeoController
                 $name  = $a['translated']['name']              ?? $a['name']              ?? '';
                 $title = $a['translated']['metaTitle']         ?? $a['metaTitle']         ?? '';
                 $desc  = $a['translated']['metaDescription']   ?? $a['metaDescription']   ?? '';
-
-                if ($search && stripos($name, $search) === false) continue;
 
                 $rows[] = [
                     'id'       => $cat['id'],
@@ -79,8 +86,6 @@ class CategorySeoController extends BaseSeoController
                     ),
                 ];
             }
-
-            $rows = $this->sortRows($rows, $sort);
         }
 
         $isGerman     = $this->isGermanLanguage($meta['languages'][$selectedLang] ?? '');
@@ -88,7 +93,7 @@ class CategorySeoController extends BaseSeoController
 
         return view('seo.categories.index', array_merge($meta, compact(
             'project', 'rows', 'selectedSc', 'selectedLang', 'limit', 'salesChannels', 'storefrontDomain',
-            'search', 'sort', 'isGerman', 'customPrompt'
+            'search', 'sort', 'isGerman', 'customPrompt', 'page', 'total'
         )));
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             // Connection timeout or network error
@@ -98,6 +103,8 @@ class CategorySeoController extends BaseSeoController
                 'selectedSc' => $selectedSc ?? '',
                 'selectedLang' => $selectedLang ?? '',
                 'limit' => $limit ?? 50,
+                'page' => $page ?? 1,
+                'total' => 0,
                 'salesChannels' => [],
                 'storefrontDomain' => '',
                 'search' => $search ?? '',
@@ -118,6 +125,8 @@ class CategorySeoController extends BaseSeoController
                 'selectedSc' => $selectedSc ?? '',
                 'selectedLang' => $selectedLang ?? '',
                 'limit' => $limit ?? 50,
+                'page' => $page ?? 1,
+                'total' => 0,
                 'salesChannels' => [],
                 'storefrontDomain' => '',
                 'search' => $search ?? '',

@@ -216,26 +216,78 @@ class ShopwareService
 
     // ── Categories ────────────────────────────────────────────────────────────
 
-    public function getCategories(string $langId, string $navRootId, int $limit = 50): array
-    {
+    /**
+     * Paginated category list below the sales channel's navigation root.
+     * Search and sort run in Shopware, so large category trees stay complete.
+     *
+     * @return array{data: array, total: int}
+     */
+    public function getCategories(
+        string $langId,
+        string $navRootId,
+        int $limit = 50,
+        int $page = 1,
+        string $search = '',
+        string $sort = 'name_asc'
+    ): array {
+        $filters = $this->categoryBaseFilters($navRootId);
+        if ($search !== '') {
+            $filters[] = ['type' => 'contains', 'field' => 'name', 'value' => $search];
+        }
+
+        // MySQL sorts NULL first on ASC → "missing first" works server-side.
+        $sorting = match ($sort) {
+            'name_desc'     => [['field' => 'name', 'order' => 'DESC']],
+            'missing_title' => [['field' => 'metaTitle', 'order' => 'ASC'], ['field' => 'name', 'order' => 'ASC']],
+            'missing_desc'  => [['field' => 'metaDescription', 'order' => 'ASC'], ['field' => 'name', 'order' => 'ASC']],
+            default         => [['field' => 'name', 'order' => 'ASC']],
+        };
+
         $res = $this->post('/search/category', [
-            'limit'  => $limit,
-            'filter' => [
-                ['type' => 'equals', 'field' => 'active', 'value' => true],
-                ['type' => 'multi', 'operator' => 'or', 'queries' => [
-                    ['type' => 'equals', 'field' => 'type', 'value' => 'page'],
-                    ['type' => 'equals', 'field' => 'type', 'value' => 'folder'],
-                    ['type' => 'equals', 'field' => 'type', 'value' => 'landingpage'],
-                ]],
-                ['type' => 'multi', 'operator' => 'or', 'queries' => [
-                    ['type' => 'contains', 'field' => 'path', 'value' => '|' . $navRootId . '|'],
-                    ['type' => 'equals',   'field' => 'id',   'value' => $navRootId],
-                ]],
-            ],
-            'includes' => ['category' => ['id', 'name', 'translated', 'metaTitle', 'metaDescription', 'keywords', 'description', 'type', 'cmsPageId']],
+            'page'              => max(1, $page),
+            'limit'             => $limit,
+            'total-count-mode'  => 1,
+            'filter'            => $filters,
+            'sort'              => $sorting,
+            'includes'          => ['category' => self::CATEGORY_FIELDS],
+        ], $langId);
+
+        return [
+            'data'  => $res->json('data', []),
+            'total' => (int) $res->json('total', 0),
+        ];
+    }
+
+    /** Fetch specific categories (e.g. for status in other languages). */
+    public function getCategoriesByIds(string $langId, array $ids): array
+    {
+        if (! $ids) return [];
+
+        $res = $this->post('/search/category', [
+            'limit'    => count($ids),
+            'filter'   => [['type' => 'equalsAny', 'field' => 'id', 'value' => array_values($ids)]],
+            'includes' => ['category' => self::CATEGORY_FIELDS],
         ], $langId);
 
         return $res->json('data', []);
+    }
+
+    private const CATEGORY_FIELDS = ['id', 'name', 'translated', 'metaTitle', 'metaDescription', 'keywords', 'description', 'type', 'cmsPageId'];
+
+    private function categoryBaseFilters(string $navRootId): array
+    {
+        return [
+            ['type' => 'equals', 'field' => 'active', 'value' => true],
+            ['type' => 'multi', 'operator' => 'or', 'queries' => [
+                ['type' => 'equals', 'field' => 'type', 'value' => 'page'],
+                ['type' => 'equals', 'field' => 'type', 'value' => 'folder'],
+                ['type' => 'equals', 'field' => 'type', 'value' => 'landingpage'],
+            ]],
+            ['type' => 'multi', 'operator' => 'or', 'queries' => [
+                ['type' => 'contains', 'field' => 'path', 'value' => '|' . $navRootId . '|'],
+                ['type' => 'equals',   'field' => 'id',   'value' => $navRootId],
+            ]],
+        ];
     }
 
     public function saveCategory(string $catId, string $langId, array $payload): bool

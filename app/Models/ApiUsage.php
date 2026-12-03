@@ -37,10 +37,10 @@ class ApiUsage extends Model
             [
                 'user_id' => $userId,
                 'service' => $service,
+                'feature' => $feature,
                 'usage_date' => $today,
             ],
             [
-                'feature' => $feature,
                 'calls_count' => 0,
             ]
         );
@@ -53,6 +53,73 @@ class ApiUsage extends Model
         // Increment usage
         $usage->increment('calls_count');
         return true; // Allowed
+    }
+
+    /** Service-Kennung für die allgemeine Zählung aller KI-Anfragen. */
+    public const SERVICE_AI = 'ai_call';
+
+    /** Labels der gezählten Funktionen für die Anzeige. */
+    public const FEATURE_LABELS = [
+        'meta'     => 'Meta-Daten',
+        'alt_text' => 'Alt-Texte',
+        'seo_text' => 'SEO-Texte',
+    ];
+
+    /**
+     * Zählt eine erfolgreiche KI-Anfrage (ohne Limitprüfung).
+     */
+    public static function recordCall(int $userId, string $feature): void
+    {
+        $usage = static::firstOrCreate([
+            'user_id'    => $userId,
+            'service'    => self::SERVICE_AI,
+            'feature'    => $feature,
+            'usage_date' => now()->toDateString(),
+        ], ['calls_count' => 0]);
+
+        $usage->increment('calls_count');
+    }
+
+    /**
+     * KI-Calls je Tag der letzten $days Tage (inkl. heute), älteste zuerst.
+     *
+     * @return array<string, int>  'Y-m-d' => Anzahl
+     */
+    public static function dailyCalls(int $userId, int $days = 14): array
+    {
+        $from = now()->subDays($days - 1)->startOfDay();
+
+        $counts = static::where('user_id', $userId)
+            ->where('service', self::SERVICE_AI)
+            ->where('usage_date', '>=', $from->toDateString())
+            ->selectRaw('usage_date, SUM(calls_count) as total')
+            ->groupBy('usage_date')
+            ->pluck('total', 'usage_date')
+            ->mapWithKeys(fn ($v, $k) => [substr((string) $k, 0, 10) => (int) $v]);
+
+        $result = [];
+        for ($d = $from->copy(); $d->lte(now()); $d->addDay()) {
+            $result[$d->toDateString()] = $counts[$d->toDateString()] ?? 0;
+        }
+
+        return $result;
+    }
+
+    /**
+     * KI-Calls je Funktion seit $since.
+     *
+     * @return array<string, int>
+     */
+    public static function callsByFeature(int $userId, \DateTimeInterface $since): array
+    {
+        return static::where('user_id', $userId)
+            ->where('service', self::SERVICE_AI)
+            ->where('usage_date', '>=', $since->format('Y-m-d'))
+            ->selectRaw('feature, SUM(calls_count) as total')
+            ->groupBy('feature')
+            ->pluck('total', 'feature')
+            ->map(fn ($v) => (int) $v)
+            ->all();
     }
 
     /**

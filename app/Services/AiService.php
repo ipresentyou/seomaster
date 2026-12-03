@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ApiCredential;
+use App\Models\ApiUsage;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -20,6 +21,9 @@ class AiService
     private string $apiUrl;
     private string $model;
     private string $visionModel;
+
+    /** Nutzer, dem erfolgreiche KI-Calls zugerechnet werden (Verbrauchsanzeige). */
+    private ?int $userId = null;
 
     public function __construct(
         string $apiKey,
@@ -43,6 +47,14 @@ class AiService
     }
 
     public static function fromUser(int $userId): static
+    {
+        $ai = static::buildForUser($userId);
+        $ai->userId = $userId;
+
+        return $ai;
+    }
+
+    private static function buildForUser(int $userId): static
     {
         $cred = ApiCredential::where('user_id', $userId)
             ->whereIn('provider', ['openai', 'gemini'])
@@ -163,7 +175,7 @@ Respond ONLY in JSON format: {\"altText\":\"...\"}";
             ]],
         ];
 
-        return $this->call($payload);
+        return $this->call($payload, 'alt_text');
     }
 
     // ──────────────────────────────────────────────────────────
@@ -227,7 +239,7 @@ Respond ONLY in JSON format: {\"altText\":\"...\"}";
             ],
         ];
 
-        return $this->call($payload);
+        return $this->call($payload, 'meta');
     }
 
     // ──────────────────────────────────────────────────────────
@@ -286,14 +298,14 @@ Respond ONLY in JSON format: {\"altText\":\"...\"}";
             ],
         ];
 
-        return $this->call($payload);
+        return $this->call($payload, 'seo_text');
     }
 
     // ──────────────────────────────────────────────────────────
     // Internal
     // ──────────────────────────────────────────────────────────
 
-    private function call(array $payload): array
+    private function call(array $payload, string $feature): array
     {
         try {
             $response = Http::withToken($this->apiKey)
@@ -305,6 +317,9 @@ Respond ONLY in JSON format: {\"altText\":\"...\"}";
                 Log::warning('AiService error', ['status' => $response->status(), 'error' => $error]);
                 return ['error' => $error];
             }
+
+            // Beim Anbieter abgerechnet, sobald die Anfrage erfolgreich war.
+            $this->recordUsage($feature);
 
             $content = $response->json('choices.0.message.content');
             $decoded = json_decode($content, true);
@@ -318,6 +333,18 @@ Respond ONLY in JSON format: {\"altText\":\"...\"}";
         } catch (\Throwable $e) {
             Log::error('AiService exception', ['message' => $e->getMessage()]);
             return ['error' => $e->getMessage()];
+        }
+    }
+
+    private function recordUsage(string $feature): void
+    {
+        if ($this->userId === null) return;
+
+        try {
+            ApiUsage::recordCall($this->userId, $feature);
+        } catch (\Throwable $e) {
+            // Zählung darf die eigentliche Generierung nie scheitern lassen.
+            Log::warning('AiService usage tracking failed', ['message' => $e->getMessage()]);
         }
     }
 }

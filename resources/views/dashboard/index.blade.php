@@ -160,6 +160,26 @@
 }
 .activity-text { font-size: 12px; color: var(--text-2); line-height: 1.5; flex: 1; }
 .activity-time { font-size: 11px; color: var(--text-3); flex-shrink: 0; }
+.usage-panel {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 28px;
+}
+.usage-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.usage-title { font-size:15px; font-weight:600; }
+.usage-hint { font-size:11px; color:var(--text-3); }
+.usage-grid { display:grid; grid-template-columns: 1fr 1fr 2fr; gap:20px; }
+.usage-num { font-size:22px; font-weight:700; letter-spacing:-0.03em; }
+.usage-label { font-size:11px; color:var(--text-3); margin-top:3px; }
+.usage-bar { height:6px; background:var(--card-border); border-radius:3px; margin-top:8px; overflow:hidden; }
+.usage-bar > div { height:100%; background:var(--accent-light); }
+.usage-features { font-size:12px; color:var(--text-2); margin-top:8px; line-height:1.7; }
+.usage-chart { display:flex; align-items:flex-end; gap:4px; height:60px; }
+.usage-chart > div { flex:1; background:var(--accent-light); opacity:0.75; border-radius:2px 2px 0 0; min-height:2px; }
+.usage-chart-axis { display:flex; justify-content:space-between; font-size:10px; color:var(--text-3); margin-top:4px; }
+@media (max-width: 800px) { .usage-grid { grid-template-columns: 1fr; } }
 </style>
 
 {{-- Welcome Banner --}}
@@ -223,6 +243,56 @@
     <div class="qs-card">
         <div class="qs-value" style="color:var(--accent-light)">{{ number_format($tokensUsed) }}</div>
         <div class="qs-label">🤖 AI Tokens verbraucht</div>
+    </div>
+</div>
+
+{{-- KI-Verbrauch --}}
+@php
+    $dailyCalls   = \App\Models\ApiUsage::dailyCalls($user->id, 14);
+    $todayCalls   = end($dailyCalls) ?: 0;
+    $monthStart   = now()->startOfMonth();
+    $byFeature    = \App\Models\ApiUsage::callsByFeature($user->id, $monthStart);
+    $monthCalls   = array_sum($byFeature);
+    $planLimit    = $user->hasActiveSubscription() ? (int) ($user->activeSubscription->plan->max_api_calls_per_day ?? 0) : 0;
+    $chartMax     = max(1, max($dailyCalls));
+@endphp
+<div class="usage-panel">
+    <div class="usage-head">
+        <div class="usage-title">KI-Verbrauch</div>
+        <div class="usage-hint">Gezählt wird jede erfolgreiche KI-Anfrage (ein Meta-Datensatz, ein Alt-Text oder ein SEO-Text). Lese- und Speicherzugriffe auf den Shop zählen nicht.</div>
+    </div>
+    <div class="usage-grid">
+        <div>
+            <div class="usage-num">
+                {{ number_format($todayCalls, 0, ',', '.') }}
+                @if($planLimit)<span style="font-size:14px; font-weight:500; color:var(--text-3);"> / {{ number_format($planLimit, 0, ',', '.') }}</span>@endif
+            </div>
+            <div class="usage-label">KI-Calls heute{{ $planLimit ? ' (Tarif-Kontingent pro Tag)' : '' }}</div>
+            @if($planLimit)
+                <div class="usage-bar"><div style="width:{{ min(100, round($todayCalls / $planLimit * 100)) }}%"></div></div>
+            @endif
+        </div>
+        <div>
+            <div class="usage-num">{{ number_format($monthCalls, 0, ',', '.') }}</div>
+            <div class="usage-label">KI-Calls seit {{ $monthStart->format('d.m.') }}</div>
+            <div class="usage-features">
+                @foreach(\App\Models\ApiUsage::FEATURE_LABELS as $key => $label)
+                    {{ $label }}: <strong>{{ number_format($byFeature[$key] ?? 0, 0, ',', '.') }}</strong><br>
+                @endforeach
+            </div>
+        </div>
+        <div>
+            <div class="usage-chart" aria-label="KI-Calls der letzten 14 Tage">
+                @foreach($dailyCalls as $date => $count)
+                    <div style="height:{{ round($count / $chartMax * 100) }}%" title="{{ \Carbon\Carbon::parse($date)->format('d.m.') }}: {{ $count }} KI-Calls"></div>
+                @endforeach
+            </div>
+            <div class="usage-chart-axis">
+                <span>{{ \Carbon\Carbon::parse(array_key_first($dailyCalls))->format('d.m.') }}</span>
+                <span>letzte 14 Tage</span>
+                <span>heute</span>
+            </div>
+        </div>
     </div>
 </div>
 
