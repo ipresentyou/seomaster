@@ -80,6 +80,27 @@ class ApiUsage extends Model
         $usage->increment('calls_count');
     }
 
+    /** Alle KI-Calls des Nutzers am heutigen Tag. */
+    public static function todayCalls(int $userId): int
+    {
+        return (int) static::where('user_id', $userId)
+            ->where('service', self::SERVICE_AI)
+            ->where('usage_date', now()->toDateString())
+            ->sum('calls_count');
+    }
+
+    /**
+     * Tageskontingent laut Tarif; null = unbegrenzt (Admins, Tarif ohne Wert).
+     */
+    public static function dailyLimitFor(?User $user): ?int
+    {
+        if (! $user || $user->hasRole('admin')) return null;
+
+        $limit = (int) ($user->activeSubscription?->plan?->max_api_calls_per_day ?? 0);
+
+        return $limit > 0 ? $limit : null;
+    }
+
     /**
      * KI-Calls je Tag der letzten $days Tage (inkl. heute), älteste zuerst.
      *

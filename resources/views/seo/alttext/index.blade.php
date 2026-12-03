@@ -347,6 +347,7 @@ async function generateAltText(idx) {
             body: JSON.stringify(body),
         });
         const data = await res.json();
+        if (data.limitReached) aiLimitReached = true;
 
         if (!data.success) {
             panel.innerHTML = `<div style="padding:10px;font-size:12px;color:var(--danger)">❌ ${esc(data.error)}</div>`;
@@ -440,6 +441,9 @@ async function batchSave() {
 }
 
 // ── Generate All ──────────────────────────────────────────────
+// Tageskontingent des Tarifs erreicht → Batch-Lauf abbrechen.
+let aiLimitReached = false;
+
 async function generateAll() {
     const missing = images.filter(img => !img.alt);
     if (!missing.length) { showToast('✅ Alle Bilder haben bereits Alt-Texte!'); return; }
@@ -449,7 +453,9 @@ async function generateAll() {
 
     let done=0; const total=missing.length;
 
+    aiLimitReached = false;
     for (let i=0; i<images.length; i++) {
+        if (aiLimitReached) { done--; break; }
         if (!images[i].alt) {
             done++;
             document.getElementById('batchMsg').textContent  = `⏳ KI generiert ${done}/${total}…`;
@@ -459,7 +465,9 @@ async function generateAll() {
         }
     }
 
-    document.getElementById('batchMsg').textContent  = `✅ ${done} Alt-Texte generiert! Jetzt speichern.`;
+    document.getElementById('batchMsg').textContent  = aiLimitReached
+        ? `⚠️ Tageskontingent erreicht – ${done} Alt-Texte generiert. Jetzt speichern.`
+        : `✅ ${done} Alt-Texte generiert! Jetzt speichern.`;
     document.getElementById('batchFill').style.width = '100%';
     setTimeout(() => overlay.style.display='none', 4000);
 }

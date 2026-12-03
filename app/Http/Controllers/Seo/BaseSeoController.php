@@ -129,6 +129,8 @@ abstract class BaseSeoController extends Controller
             return $this->err(collect($e->errors())->flatten()->first() ?? 'Ungültige Eingabe.', 422);
         } catch (\Illuminate\Http\Client\ConnectionException) {
             return $this->err('Verbindung zum Shop fehlgeschlagen. Bitte später erneut versuchen.', 502);
+        } catch (\App\Exceptions\AiDailyLimitReached $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage(), 'limitReached' => true], 429);
         } catch (\RuntimeException $e) {
             return $this->err($e->getMessage());
         } catch (\Throwable $e) {

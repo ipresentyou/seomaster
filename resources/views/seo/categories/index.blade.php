@@ -474,6 +474,7 @@ async function optimizeCategory(idx) {
     try {
         const res  = await fetch(ROUTES.generate, {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':csrf()},body:JSON.stringify(body)});
         const data = await res.json();
+        if (data.limitReached) aiLimitReached = true;
         if (!data.success) { panel.innerHTML=`<div class="edit-panel" style="color:var(--danger)">❌ ${esc(data.error)}</div>`; return; }
         renderEditPanel(idx, c, data, !!scraped?.content);
     } catch(e) {
@@ -514,15 +515,20 @@ async function analyzeAll() {
     setTimeout(()=>btn.textContent='🔍 Alle analysieren',3000);
 }
 
+// Tageskontingent des Tarifs erreicht → Batch-Lauf abbrechen.
+let aiLimitReached = false;
+
 async function generateAll() {
     const btn=event.target; btn.disabled=true;
     let done=0;
+    aiLimitReached = false;
     for (let i=0;i<categories.length;i++) {
+        if (aiLimitReached) { done--; break; }
         btn.textContent=`⏳ ${++done}/${categories.length}…`;
         await optimizeCategory(i);
         await new Promise(r=>setTimeout(r,800));
     }
-    btn.disabled=false; btn.textContent=`✅ ${done} optimiert!`;
+    btn.disabled=false; btn.textContent = aiLimitReached ? `⚠️ Tageskontingent erreicht (${done} optimiert)` : `✅ ${done} optimiert!`;
     setTimeout(()=>btn.textContent='✨ Alle optimieren',3000);
 }
 

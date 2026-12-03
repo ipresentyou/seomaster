@@ -482,6 +482,7 @@ async function optimizeProduct(idx) {
     try {
         const res  = await fetch(ROUTES.generate, { method:'POST', headers:{'Content-Type':'application/json','X-CSRF-TOKEN':csrf()}, body: JSON.stringify(body) });
         const data = await res.json();
+        if (data.limitReached) aiLimitReached = true;
 
         if (!data.success) { panel.innerHTML = `<div class="edit-panel" style="color:var(--danger)">❌ ${esc(data.error)}</div>`; return; }
 
@@ -521,20 +522,25 @@ async function saveProduct(idx, productId) {
 }
 
 // ── Batch optimize ────────────────────────────────────────────
+// Tageskontingent des Tarifs erreicht → Batch-Lauf abbrechen.
+let aiLimitReached = false;
+
 async function generateAll() {
     const btn = event.target;
     btn.disabled = true;
     let done = 0;
     const total = products.length;
 
+    aiLimitReached = false;
     for (let i = 0; i < products.length; i++) {
+        if (aiLimitReached) { done--; break; }
         btn.textContent = `⏳ ${++done}/${total}…`;
         await optimizeProduct(i);
         await new Promise(r => setTimeout(r, 800)); // rate limit
     }
 
     btn.disabled = false;
-    btn.textContent = `✅ ${total} optimiert!`;
+    btn.textContent = aiLimitReached ? `⚠️ Tageskontingent erreicht (${done} optimiert)` : `✅ ${done} optimiert!`;
     setTimeout(() => btn.textContent = '✨ Alle optimieren', 3000);
 }
 

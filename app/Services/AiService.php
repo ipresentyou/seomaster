@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ApiCredential;
+use App\Exceptions\AiDailyLimitReached;
 use App\Models\ApiUsage;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -24,6 +25,9 @@ class AiService
 
     /** Nutzer, dem erfolgreiche KI-Calls zugerechnet werden (Verbrauchsanzeige). */
     private ?int $userId = null;
+
+    /** Tageskontingent laut Tarif; null = unbegrenzt. */
+    private ?int $dailyLimit = null;
 
     public function __construct(
         string $apiKey,
@@ -49,7 +53,8 @@ class AiService
     public static function fromUser(int $userId): static
     {
         $ai = static::buildForUser($userId);
-        $ai->userId = $userId;
+        $ai->userId     = $userId;
+        $ai->dailyLimit = ApiUsage::dailyLimitFor(\App\Models\User::find($userId));
 
         return $ai;
     }
@@ -307,6 +312,8 @@ Respond ONLY in JSON format: {\"altText\":\"...\"}";
 
     private function call(array $payload, string $feature): array
     {
+        $this->ensureWithinDailyLimit();
+
         try {
             $response = Http::withToken($this->apiKey)
                 ->timeout(45)
@@ -333,6 +340,18 @@ Respond ONLY in JSON format: {\"altText\":\"...\"}";
         } catch (\Throwable $e) {
             Log::error('AiService exception', ['message' => $e->getMessage()]);
             return ['error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * @throws AiDailyLimitReached
+     */
+    private function ensureWithinDailyLimit(): void
+    {
+        if ($this->userId === null || $this->dailyLimit === null) return;
+
+        if (ApiUsage::todayCalls($this->userId) >= $this->dailyLimit) {
+            throw new AiDailyLimitReached($this->dailyLimit);
         }
     }
 
