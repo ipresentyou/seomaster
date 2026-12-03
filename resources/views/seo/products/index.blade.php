@@ -140,7 +140,7 @@
 <div class="page-header">
     <div>
         <div class="page-title">🏷️ Produkte SEO</div>
-        <div class="page-subtitle">{{ $project->name }} · {{ count($rows) }} Produkte geladen</div>
+        <div class="page-subtitle">{{ $project->name }} · {{ number_format($total ?? count($rows), 0, ',', '.') }} Produkte insgesamt</div>
     </div>
 </div>
 
@@ -170,7 +170,11 @@
             <option value="missing_title" {{ $sort === 'missing_title' ? 'selected' : '' }}>Ohne Meta-Title zuerst</option>
             <option value="missing_desc" {{ $sort === 'missing_desc' ? 'selected' : '' }}>Ohne Beschreibung zuerst</option>
         </select>
-        <input type="number" class="seo-input" name="max" value="{{ $limit }}" style="width:80px">
+        <select class="seo-select" name="max" onchange="this.form.submit()" title="Produkte pro Seite">
+            @foreach([25, 50, 100, 250] as $size)
+                <option value="{{ $size }}" {{ (int) $limit === $size ? 'selected' : '' }}>{{ $size }} pro Seite</option>
+            @endforeach
+        </select>
         <button type="submit" class="btn btn-primary" style="padding:7px 14px;font-size:13px;">Laden</button>
         <div class="toolbar-right">
             <button type="button" class="btn btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="generateAll()">
@@ -244,7 +248,7 @@ Focus on conversion and high click-through rates in search engines.';
 {{-- Stats --}}
 @if($rows)
 <div class="stats-bar">
-    <span>Produkte: <strong>{{ count($rows) }}</strong></span>
+    <span>Auf dieser Seite: <strong>{{ count($rows) }}</strong> von {{ number_format($total ?? count($rows), 0, ',', '.') }}</span>
     <span>Mit Meta Title: <strong>{{ count(array_filter($rows, fn($r) => !empty($r['title']))) }}</strong></span>
     <span>Mit Beschreibung: <strong>{{ count(array_filter($rows, fn($r) => !empty($r['description']))) }}</strong></span>
     <span>Sprache: <strong>{{ $languages[$selectedLang] ?? $selectedLang }}</strong></span>
@@ -329,6 +333,8 @@ Focus on conversion and high click-through rates in search engines.';
     <div style="font-size:13px;margin-top:6px;">Lade den Sales Channel oder passe die Suche an.</div>
 </div>
 @endforelse
+
+@include('seo.partials.pagination')
 @endisset
 
 @push('scripts')

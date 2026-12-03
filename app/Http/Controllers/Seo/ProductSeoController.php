@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 
 class ProductSeoController extends BaseSeoController
 {
+    private const PAGE_SIZES = [25, 50, 100, 250];
+
     public function __construct(private StorefrontScraper $scraper) {}
 
     // ── Index ─────────────────────────────────────────────────────────────────
@@ -21,6 +23,9 @@ class ProductSeoController extends BaseSeoController
             $selectedSc   = (string) $request->input('sc', '');
             $selectedLang = (string) $request->input('lang', '');
             $limit        = (int) $request->input('max', 50);
+            $limit        = in_array($limit, self::PAGE_SIZES, true) ? $limit : 50;
+            $page         = max(1, (int) $request->input('page', 1));
+            $total        = 0;
             $search       = (string) $request->input('search', '');
             $sort         = (string) $request->input('sort', 'name_asc');
 
@@ -30,7 +35,9 @@ class ProductSeoController extends BaseSeoController
 
             $rows = [];
             if ($selectedSc && $selectedLang) {
-                $rawProducts = $this->shopware->getProducts($selectedLang, $limit, $search);
+                $result      = $this->shopware->getProducts($selectedLang, $limit, $search, $page, $sort);
+                $rawProducts = $result['data'];
+                $total       = $result['total'];
                 $productIds  = array_column($rawProducts, 'id');
                 $seoUrls     = $productIds ? $this->shopware->getSeoUrls($productIds, $selectedSc, $selectedLang) : [];
                 $base        = $meta['domains'][$selectedSc][$selectedLang]['url'] ?? '';
@@ -41,7 +48,7 @@ class ProductSeoController extends BaseSeoController
                 $otherLangStatuses = [];
                 foreach ($domainLangIds as $otherLangId) {
                     if ($otherLangId === $selectedLang) continue;
-                    $otherRaw = $this->shopware->getProducts($otherLangId, $limit, $search);
+                    $otherRaw = $this->shopware->getProductsByIds($otherLangId, $productIds);
                     foreach ($otherRaw as $p) {
                         $b = $p;
                         $otherLangStatuses[$p['id']][$otherLangId] = [
@@ -74,15 +81,13 @@ class ProductSeoController extends BaseSeoController
                     ),
                 ];
             }
-
-            $rows = $this->sortRows($rows, $sort);
         }
 
         $isGerman     = $this->isGermanLanguage($meta['languages'][$selectedLang] ?? '');
         $customPrompt = $this->customPromptFor($project, $selectedLang, $isGerman);
 
         return view('seo.products.index', array_merge($meta, compact(
-            'project', 'rows', 'selectedSc', 'selectedLang', 'limit', 'search', 'sort', 'isGerman', 'customPrompt'
+            'project', 'rows', 'selectedSc', 'selectedLang', 'limit', 'search', 'sort', 'isGerman', 'customPrompt', 'page', 'total'
         )));
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             // Connection timeout or network error
@@ -92,6 +97,8 @@ class ProductSeoController extends BaseSeoController
                 'selectedSc' => $selectedSc ?? '',
                 'selectedLang' => $selectedLang ?? '',
                 'limit' => $limit ?? 50,
+                'page' => $page ?? 1,
+                'total' => 0,
                 'search' => $search ?? '',
                 'sort' => $sort ?? 'name_asc',
                 'isGerman' => true,
@@ -120,6 +127,8 @@ class ProductSeoController extends BaseSeoController
                 'selectedSc' => $selectedSc ?? '',
                 'selectedLang' => $selectedLang ?? '',
                 'limit' => $limit ?? 50,
+                'page' => $page ?? 1,
+                'total' => 0,
                 'search' => $search ?? '',
                 'sort' => $sort ?? 'name_asc',
                 'isGerman' => true,
@@ -139,6 +148,8 @@ class ProductSeoController extends BaseSeoController
                 'selectedSc' => $selectedSc ?? '',
                 'selectedLang' => $selectedLang ?? '',
                 'limit' => $limit ?? 50,
+                'page' => $page ?? 1,
+                'total' => 0,
                 'search' => $search ?? '',
                 'sort' => $sort ?? 'name_asc',
                 'isGerman' => true,

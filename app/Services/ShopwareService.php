@@ -132,8 +132,19 @@ class ShopwareService
 
     // ── Products ──────────────────────────────────────────────────────────────
 
-    public function getProducts(string $langId, int $limit = 50, string $search = ''): array
-    {
+    /**
+     * Paginated product list. Search and sort run in Shopware; with
+     * sw-inheritance variants are sorted/found by their inherited values.
+     *
+     * @return array{data: array, total: int}
+     */
+    public function getProducts(
+        string $langId,
+        int $limit = 50,
+        string $search = '',
+        int $page = 1,
+        string $sort = 'name_asc'
+    ): array {
         $filters = [
             ['type' => 'equals', 'field' => 'active', 'value' => true],
         ];
@@ -145,19 +156,46 @@ class ShopwareService
             ]];
         }
 
-        $res = $this->post('/search/product', [
-            'limit'    => $limit,
-            'filter'   => $filters,
-            'includes' => ['product' => ['id', 'name', 'productNumber', 'translated', 'metaTitle', 'metaDescription', 'keywords', 'description', 'parentId']],
-            'sort'     => [['field' => 'name', 'order' => 'ASC']],
-        ], $langId);
+        // MySQL sorts NULL first on ASC → "missing first" works server-side.
+        $sorting = match ($sort) {
+            'name_desc'     => [['field' => 'name', 'order' => 'DESC']],
+            'number_asc'    => [['field' => 'productNumber', 'order' => 'ASC']],
+            'missing_title' => [['field' => 'metaTitle', 'order' => 'ASC'], ['field' => 'name', 'order' => 'ASC']],
+            'missing_desc'  => [['field' => 'metaDescription', 'order' => 'ASC'], ['field' => 'name', 'order' => 'ASC']],
+            default         => [['field' => 'name', 'order' => 'ASC']],
+        };
 
-        return $this->resolveInheritedFields(
-            $res->json('data', []),
-            $langId,
-            ['name', 'metaTitle', 'metaDescription', 'description', 'keywords']
-        );
+        $res = $this->post('/search/product', [
+            'page'             => max(1, $page),
+            'limit'            => $limit,
+            'total-count-mode' => 1,
+            'filter'           => $filters,
+            'includes'         => ['product' => self::PRODUCT_FIELDS],
+            'sort'             => $sorting,
+        ], $langId, ['sw-inheritance' => 'true']);
+
+        return [
+            'data'  => $this->resolveInheritedFields($res->json('data', []), $langId, self::PRODUCT_INHERITED),
+            'total' => (int) $res->json('total', 0),
+        ];
     }
+
+    /** Fetch specific products (e.g. for status in other languages). */
+    public function getProductsByIds(string $langId, array $ids): array
+    {
+        if (! $ids) return [];
+
+        $res = $this->post('/search/product', [
+            'limit'    => count($ids),
+            'filter'   => [['type' => 'equalsAny', 'field' => 'id', 'value' => array_values($ids)]],
+            'includes' => ['product' => self::PRODUCT_FIELDS],
+        ], $langId, ['sw-inheritance' => 'true']);
+
+        return $this->resolveInheritedFields($res->json('data', []), $langId, self::PRODUCT_INHERITED);
+    }
+
+    private const PRODUCT_FIELDS    = ['id', 'name', 'productNumber', 'translated', 'metaTitle', 'metaDescription', 'keywords', 'description', 'parentId'];
+    private const PRODUCT_INHERITED = ['name', 'metaTitle', 'metaDescription', 'description', 'keywords'];
 
     /**
      * Product variants often leave name/meta fields empty and inherit them from
@@ -367,9 +405,9 @@ class ShopwareService
         return $h;
     }
 
-    private function post(string $path, array $body, string $langId = ''): Response
+    private function post(string $path, array $body, string $langId = '', array $extraHeaders = []): Response
     {
-        return Http::withHeaders($this->headers($langId))
+        return Http::withHeaders(array_merge($this->headers($langId), $extraHeaders))
             ->timeout(60) // Increased from 20 to 60 seconds
             ->retry(2, 1000) // Retry 2 times with 1s delay
             ->post($this->apiUrl . $path, $body);

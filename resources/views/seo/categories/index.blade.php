@@ -30,9 +30,6 @@
 .result-breadcrumb { font-size:12px;color:var(--text-3);margin-bottom:3px;display:flex;align-items:center;gap:6px; }
 .result-title-link { font-size:19px;font-weight:500;color:#8ab4f8;text-decoration:none;line-height:1.3; }
 .result-title-link:hover { text-decoration:underline; }
-.cat-pagination { display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:20px 0; }
-.cat-pagination .btn { padding:6px 12px;font-size:13px;text-decoration:none; }
-.cat-pagination-info { font-size:13px;color:var(--text-2);margin-right:8px; }
 .result-desc { font-size:13px;color:var(--text-2);margin-top:4px;line-height:1.6;max-width:620px; }
 .result-meta { display:flex;gap:10px;margin-top:8px;font-size:11px;color:var(--text-3);flex-wrap:wrap; }
 .result-meta span { display:flex;align-items:center;gap:4px; }
@@ -298,35 +295,7 @@ Focus on strong search visibility and high click-through rates.';
 </div>
 @endforelse
 
-@php
-    $total    = $total ?? 0;
-    $page     = $page ?? 1;
-    $lastPage = max(1, (int) ceil($total / max(1, (int) $limit)));
-    $pageUrl  = fn (int $p) => request()->fullUrlWithQuery(['page' => $p]);
-@endphp
-@if($lastPage > 1)
-<nav class="cat-pagination">
-    <span class="cat-pagination-info">
-        {{ number_format(($page - 1) * $limit + 1, 0, ',', '.') }}–{{ number_format(min($page * $limit, $total), 0, ',', '.') }}
-        von {{ number_format($total, 0, ',', '.') }}
-    </span>
-    @if($page > 1)
-        <a class="btn btn-secondary" href="{{ $pageUrl(1) }}">« Erste</a>
-        <a class="btn btn-secondary" href="{{ $pageUrl($page - 1) }}">‹ Zurück</a>
-    @endif
-    @foreach(range(max(1, $page - 2), min($lastPage, $page + 2)) as $p)
-        @if($p === $page)
-            <span class="btn btn-primary" aria-current="page">{{ $p }}</span>
-        @else
-            <a class="btn btn-secondary" href="{{ $pageUrl($p) }}">{{ $p }}</a>
-        @endif
-    @endforeach
-    @if($page < $lastPage)
-        <a class="btn btn-secondary" href="{{ $pageUrl($page + 1) }}">Weiter ›</a>
-        <a class="btn btn-secondary" href="{{ $pageUrl($lastPage) }}">Letzte »</a>
-    @endif
-</nav>
-@endif
+@include('seo.partials.pagination')
 @endisset
 
 @push('scripts')
