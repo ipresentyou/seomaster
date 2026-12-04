@@ -143,11 +143,23 @@ class ShopwareService
         int $limit = 50,
         string $search = '',
         int $page = 1,
-        string $sort = 'name_asc'
+        string $sort = 'name_asc',
+        string $categoryId = '',
+        array $productNumbers = []
     ): array {
         $filters = [
             ['type' => 'equals', 'field' => 'active', 'value' => true],
         ];
+
+        // categoriesRo enthält auch alle Elternkategorien → Unterkategorien sind eingeschlossen
+        // (gleicher Filter wie im Shopware-Listing).
+        if ($categoryId !== '') {
+            $filters[] = ['type' => 'equals', 'field' => 'categoriesRo.id', 'value' => $categoryId];
+        }
+
+        if ($productNumbers) {
+            $filters[] = ['type' => 'equalsAny', 'field' => 'productNumber', 'value' => array_values($productNumbers)];
+        }
 
         if ($search) {
             $filters[] = ['type' => 'multi', 'operator' => 'or', 'queries' => [
@@ -243,11 +255,35 @@ class ShopwareService
         return $products;
     }
 
-    public function saveProduct(string $productId, string $langId, array $payload): bool
+    /**
+     * Which of the given product numbers exist as active products.
+     * Used to tell the user which numbers of a pasted list were not found.
+     */
+    public function findExistingProductNumbers(array $productNumbers): array
+    {
+        if (! $productNumbers) return [];
+
+        $res = $this->post('/search/product', [
+            'limit'    => count($productNumbers),
+            'filter'   => [
+                ['type' => 'equals',    'field' => 'active',        'value' => true],
+                ['type' => 'equalsAny', 'field' => 'productNumber', 'value' => array_values($productNumbers)],
+            ],
+            'includes' => ['product' => ['id', 'productNumber']],
+        ], '', ['sw-inheritance' => 'true']);
+
+        return array_column($res->json('data', []), 'productNumber');
+    }
+
+    /**
+     * $clearCache = false lets batch saves clear the shop's HTTP cache once
+     * at the end instead of once per product.
+     */
+    public function saveProduct(string $productId, string $langId, array $payload, bool $clearCache = true): bool
     {
         $res = $this->patch('/product/' . $productId, $payload, $langId);
         $ok = in_array($res->status(), [200, 204]);
-        if ($ok) $this->clearHttpCache();
+        if ($ok && $clearCache) $this->clearHttpCache();
         
         return $ok;
     }
@@ -294,6 +330,43 @@ class ShopwareService
             'data'  => $res->json('data', []),
             'total' => (int) $res->json('total', 0),
         ];
+    }
+
+    /**
+     * All categories below the navigation root as id => "Parent › Child" label,
+     * sorted by path — for the category filter on the product page.
+     * Cached briefly because large trees need several API pages.
+     */
+    public function getCategoryOptions(string $langId, string $navRootId): array
+    {
+        if ($navRootId === '') return [];
+
+        $cacheKey = 'sw_cat_options_' . $this->project->id . '_' . $navRootId . '_' . $langId;
+
+        return Cache::remember($cacheKey, now()->addMinutes(15), function () use ($langId, $navRootId) {
+            $options = [];
+            for ($page = 1; $page <= 20; $page++) {
+                $res = $this->post('/search/category', [
+                    'page'     => $page,
+                    'limit'    => 500,
+                    'filter'   => $this->categoryBaseFilters($navRootId),
+                    'includes' => ['category' => ['id', 'name', 'translated', 'breadcrumb']],
+                ], $langId);
+
+                $data = $res->json('data', []);
+                foreach ($data as $cat) {
+                    if ($cat['id'] === $navRootId) continue;
+                    $crumbs = array_values($cat['translated']['breadcrumb'] ?? $cat['breadcrumb'] ?? []);
+                    array_shift($crumbs); // Wurzelkategorie des Verkaufskanals weglassen
+                    $label = $crumbs ? implode(' › ', $crumbs) : ($cat['translated']['name'] ?? $cat['name'] ?? $cat['id']);
+                    $options[$cat['id']] = $label;
+                }
+                if (count($data) < 500) break;
+            }
+
+            natcasesort($options);
+            return $options;
+        });
     }
 
     /** Fetch specific categories (e.g. for status in other languages). */

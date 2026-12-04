@@ -92,6 +92,8 @@ Route::middleware(['auth', 'verified', 'user.active'])->group(function () {
             Route::get('/products/analyze',     [ProductSeoController::class, 'analyze'])->name('products.analyze');
             Route::post('/products/generate',   [ProductSeoController::class, 'generate'])->name('products.generate');
             Route::post('/products/save',       [ProductSeoController::class, 'save'])->name('products.save');
+            Route::post('/products/save-batch', [ProductSeoController::class, 'saveBatch'])->name('products.save-batch');
+            Route::post('/products/numbers',    [ProductSeoController::class, 'loadNumbers'])->name('products.numbers');
 
             // ── Kategorien ────────────────────────────────────────────────────
             Route::get('/categories',           [CategorySeoController::class, 'index'])->name('categories');

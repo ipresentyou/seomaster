@@ -9,7 +9,13 @@ use Illuminate\Http\Request;
 
 class ProductSeoController extends BaseSeoController
 {
-    private const PAGE_SIZES = [25, 50, 100, 250];
+    private const PAGE_SIZES = [25, 50, 100, 250, 500];
+
+    /** Max. Artikelnummern pro eingefügter Liste (= größte Seitengröße, also eine Seite). */
+    private const MAX_NUMBERS = 500;
+
+    /** Max. Produkte pro Sammel-Speicheranfrage; das Frontend teilt größere Mengen auf. */
+    private const SAVE_BATCH_SIZE = 25;
 
     public function __construct(private StorefrontScraper $scraper) {}
 
@@ -22,7 +28,13 @@ class ProductSeoController extends BaseSeoController
 
             $selectedSc   = (string) $request->input('sc', '');
             $selectedLang = (string) $request->input('lang', '');
-            $limit        = (int) $request->input('max', 50);
+            $categoryId   = (string) $request->input('cat', '');
+            $numbersMode  = $request->boolean('numbers');
+            $numbers      = $numbersMode
+                ? (array) $request->session()->get($this->numbersSessionKey($project), [])
+                : [];
+            // Eine eingefügte Liste soll komplett auf eine Seite passen.
+            $limit        = (int) $request->input('max', $numbersMode ? self::MAX_NUMBERS : 50);
             $limit        = in_array($limit, self::PAGE_SIZES, true) ? $limit : 50;
             $page         = max(1, (int) $request->input('page', 1));
             $total        = 0;
@@ -33,9 +45,19 @@ class ProductSeoController extends BaseSeoController
             if (! $selectedSc)   $selectedSc   = array_key_first($meta['salesChannels']) ?? '';
             if (! $selectedLang) $selectedLang = array_key_first($meta['domains'][$selectedSc] ?? []) ?? '';
 
+            $navRootId       = $meta['salesChannels'][$selectedSc]['navigationCategoryId'] ?? '';
+            $categoryOptions = $selectedSc && $selectedLang
+                ? $this->shopware->getCategoryOptions($selectedLang, $navRootId)
+                : [];
+            if (! isset($categoryOptions[$categoryId])) $categoryId = '';
+
+            $missingNumbers = $numbers
+                ? array_values(array_diff($numbers, $this->shopware->findExistingProductNumbers($numbers)))
+                : [];
+
             $rows = [];
-            if ($selectedSc && $selectedLang) {
-                $result      = $this->shopware->getProducts($selectedLang, $limit, $search, $page, $sort);
+            if ($selectedSc && $selectedLang && ! ($numbersMode && ! $numbers)) {
+                $result      = $this->shopware->getProducts($selectedLang, $limit, $search, $page, $sort, $categoryId, $numbers);
                 $rawProducts = $result['data'];
                 $total       = $result['total'];
                 $productIds  = array_column($rawProducts, 'id');
@@ -87,7 +109,8 @@ class ProductSeoController extends BaseSeoController
         $customPrompt = $this->customPromptFor($project, $selectedLang, $isGerman);
 
         return view('seo.products.index', array_merge($meta, compact(
-            'project', 'rows', 'selectedSc', 'selectedLang', 'limit', 'search', 'sort', 'isGerman', 'customPrompt', 'page', 'total'
+            'project', 'rows', 'selectedSc', 'selectedLang', 'limit', 'search', 'sort', 'isGerman', 'customPrompt', 'page', 'total',
+            'categoryId', 'categoryOptions', 'numbersMode', 'numbers', 'missingNumbers'
         )));
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             // Connection timeout or network error
@@ -108,7 +131,12 @@ class ProductSeoController extends BaseSeoController
                 'domainName' => $project->name ?? '',
                 'salesChannels' => [],
                 'domains' => [],
-                'storefrontUrl' => ''
+                'storefrontUrl' => '',
+                'categoryId' => '',
+                'categoryOptions' => [],
+                'numbersMode' => false,
+                'numbers' => [],
+                'missingNumbers' => [],
             ]);
         } catch (\Illuminate\Http\Client\RequestException $e) {
             // HTTP errors (401, 403, 500, etc.)
@@ -138,7 +166,12 @@ class ProductSeoController extends BaseSeoController
                 'domainName' => $project->name ?? '',
                 'salesChannels' => [],
                 'domains' => [],
-                'storefrontUrl' => ''
+                'storefrontUrl' => '',
+                'categoryId' => '',
+                'categoryOptions' => [],
+                'numbersMode' => false,
+                'numbers' => [],
+                'missingNumbers' => [],
             ]);
         } catch (\Exception $e) {
             // Other errors
@@ -159,9 +192,57 @@ class ProductSeoController extends BaseSeoController
                 'domainName' => $project->name ?? '',
                 'salesChannels' => [],
                 'domains' => [],
-                'storefrontUrl' => ''
+                'storefrontUrl' => '',
+                'categoryId' => '',
+                'categoryOptions' => [],
+                'numbersMode' => false,
+                'numbers' => [],
+                'missingNumbers' => [],
             ]);
         }
+    }
+
+    // ── Artikelnummern-Liste ─────────────────────────────────────────────────
+
+    /**
+     * Speichert eine eingefügte Artikelnummern-Liste in der Session und leitet auf die
+     * Liste um. Über die Session statt per URL, weil 500 Nummern die maximale
+     * URL-Länge des Webservers überschreiten können.
+     */
+    public function loadNumbers(Request $request, SeoProject $project)
+    {
+        abort_unless($project->user_id === auth()->id(), 403);
+
+        $v = $request->validate([
+            'numbers_text' => 'required|string|max:50000',
+            'sc'           => 'nullable|string',
+            'lang'         => 'nullable|string',
+        ]);
+
+        $numbers = array_values(array_unique(array_filter(
+            array_map('trim', preg_split('/[\r\n,;\t]+/', $v['numbers_text'])),
+            fn ($n) => $n !== ''
+        )));
+
+        if (count($numbers) > self::MAX_NUMBERS) {
+            return back()->withInput()->withErrors([
+                'numbers_text' => 'Bitte höchstens ' . self::MAX_NUMBERS . ' Artikelnummern auf einmal einfügen (aktuell ' . count($numbers) . ').',
+            ]);
+        }
+
+        $request->session()->put($this->numbersSessionKey($project), $numbers);
+
+        return redirect()->route('seo.products', array_filter([
+            'project' => $project,
+            'sc'      => $v['sc'] ?? '',
+            'lang'    => $v['lang'] ?? '',
+            'numbers' => 1,
+        ]));
+    }
+
+    private function numbersSessionKey(SeoProject $project): string
+    {
+        return 'seo.product_numbers.' . $project->id;
     }
 
     // ── Analyze storefront page ───────────────────────────────────────────────
@@ -270,12 +351,7 @@ class ProductSeoController extends BaseSeoController
                 'seoText'   => 'nullable|string',
             ]);
 
-            $payload = array_filter([
-                'metaTitle'       => strip_tags($v['title']    ?? ''),
-                'metaDescription' => strip_tags($v['metaDesc'] ?? ''),
-                'keywords'        => strip_tags($v['keywords'] ?? ''),
-                'description'     => $v['seoText'] ?? '',
-            ], fn($val) => $val !== '');
+            $payload = $this->productPayload($v);
 
             $ok = $this->shopware->saveProduct($v['productId'], $v['langId'], $payload);
 
@@ -285,5 +361,55 @@ class ProductSeoController extends BaseSeoController
 
             return $ok ? $this->ok() : $this->err('Shopware PATCH fehlgeschlagen', 500);
         });
+    }
+
+    /**
+     * Speichert mehrere Produkte auf einmal ("Alle speichern"). Ein Fehler bei einem
+     * Produkt bricht die anderen nicht ab; der Shopware-Cache wird nur einmal am Ende
+     * geleert statt pro Produkt.
+     */
+    public function saveBatch(Request $request, SeoProject $project): JsonResponse
+    {
+        return $this->guardJson(function () use ($request, $project) {
+            $this->bootProject($project);
+
+            $v = $request->validate([
+                'langId'             => 'required|string',
+                'items'              => 'required|array|min:1|max:' . self::SAVE_BATCH_SIZE,
+                'items.*.productId'  => 'required|string',
+                'items.*.title'      => 'nullable|string|max:255',
+                'items.*.metaDesc'   => 'nullable|string|max:500',
+                'items.*.seoText'    => 'nullable|string',
+            ]);
+
+            $results = [];
+            $anySaved = false;
+            foreach ($v['items'] as $item) {
+                $payload = $this->productPayload($item);
+                try {
+                    $ok = $payload === [] || $this->shopware->saveProduct($item['productId'], $v['langId'], $payload, false);
+                } catch (\Throwable $e) {
+                    $ok = false;
+                }
+                if ($ok && $payload !== []) {
+                    $anySaved = true;
+                    $this->log('meta.saved', 'product', $item['productId'], $payload);
+                }
+                $results[] = ['productId' => $item['productId'], 'success' => $ok];
+            }
+
+            if ($anySaved) $this->shopware->clearHttpCache();
+
+            return $this->ok(['results' => $results]);
+        });
+    }
+
+    private function productPayload(array $v): array
+    {
+        return array_filter([
+            'metaTitle'       => strip_tags($v['title']    ?? ''),
+            'metaDescription' => strip_tags($v['metaDesc'] ?? ''),
+            'description'     => $v['seoText'] ?? '',
+        ], fn($val) => $val !== '');
     }
 }

@@ -134,6 +134,27 @@
     margin-bottom: 22px; flex-wrap: wrap;
 }
 .stats-bar strong { color: var(--text-1); }
+
+/* Artikelnummern-Liste */
+.numbers-box { margin-bottom: 20px; }
+.numbers-box summary { font-size: 12px; color: var(--text-3); cursor: pointer; padding: 6px 0; }
+.numbers-active {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 10px 14px; margin-bottom: 20px; border-radius: 8px; font-size: 12px;
+    background: rgba(14,165,233,0.08); border: 1px solid rgba(14,165,233,0.25); color: var(--text-2);
+}
+.numbers-active a { color: #38bdf8; }
+
+/* Sammel-Speichern */
+.save-all-bar {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 998;
+    display: none; align-items: center; gap: 12px;
+    padding: 10px 14px; border-radius: 10px; font-size: 13px; color: var(--text-1);
+    background: #1c1b22; border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+}
+.save-all-bar.visible { display: flex; }
+.edit-panel.save-failed { border-color: var(--danger); }
 </style>
 @endpush
 
@@ -147,6 +168,7 @@
 {{-- ── Toolbar ──────────────────────────────────────────────── --}}
 <form method="GET" id="filterForm">
     <input type="hidden" name="sc" id="sc-hidden" value="{{ $selectedSc }}">
+    @if($numbersMode)<input type="hidden" name="numbers" value="1">@endif
     <div class="seo-toolbar">
         <select class="seo-select" name="sc" onchange="document.getElementById('sc-hidden').value=this.value;this.form.submit()">
             @foreach($salesChannels as $id => $sc)
@@ -160,6 +182,14 @@
                 </option>
             @endforeach
         </select>
+        @if($categoryOptions)
+        <select class="seo-select" name="cat" onchange="this.form.submit()" title="Nach Shopware-Kategorie filtern (inkl. Unterkategorien)" style="max-width:320px;">
+            <option value="">Alle Kategorien</option>
+            @foreach($categoryOptions as $cId => $cLabel)
+                <option value="{{ $cId }}" {{ $cId === $categoryId ? 'selected' : '' }}>{{ $cLabel }}</option>
+            @endforeach
+        </select>
+        @endif
         <input type="text" class="seo-input" name="search"
                value="{{ $search }}" placeholder="🔍 Name oder Produktnummer…"
                onkeydown="if(event.key==='Enter')this.form.submit()">
@@ -171,7 +201,7 @@
             <option value="missing_desc" {{ $sort === 'missing_desc' ? 'selected' : '' }}>Ohne Beschreibung zuerst</option>
         </select>
         <select class="seo-select" name="max" onchange="this.form.submit()" title="Produkte pro Seite">
-            @foreach([25, 50, 100, 250] as $size)
+            @foreach([25, 50, 100, 250, 500] as $size)
                 <option value="{{ $size }}" {{ (int) $limit === $size ? 'selected' : '' }}>{{ $size }} pro Seite</option>
             @endforeach
         </select>
@@ -183,6 +213,35 @@
         </div>
     </div>
 </form>
+
+{{-- ── Artikelnummern-Liste ─────────────────────────────────── --}}
+@if($numbersMode)
+<div class="numbers-active">
+    <span>📋 Artikelnummern-Liste aktiv: <strong>{{ count($numbers) }}</strong> Nummern</span>
+    @if($missingNumbers)
+        <span style="color:var(--warning)" title="{{ implode(', ', $missingNumbers) }}">
+            ⚠️ {{ count($missingNumbers) }} nicht gefunden oder inaktiv:
+            {{ implode(', ', array_slice($missingNumbers, 0, 10)) }}{{ count($missingNumbers) > 10 ? ' …' : '' }}
+        </span>
+    @endif
+    <a href="{{ route('seo.products', array_filter(['project' => $project, 'sc' => $selectedSc, 'lang' => $selectedLang])) }}" style="margin-left:auto;">✕ Liste entfernen</a>
+</div>
+@endif
+<details class="numbers-box" {{ $errors->has('numbers_text') ? 'open' : '' }}>
+    <summary>📋 Produkte über Artikelnummern-Liste laden</summary>
+    <form method="POST" action="{{ route('seo.products.numbers', $project) }}" style="margin-top:8px;">
+        @csrf
+        <input type="hidden" name="sc" value="{{ $selectedSc }}">
+        <input type="hidden" name="lang" value="{{ $selectedLang }}">
+        <textarea name="numbers_text" rows="6" class="form-input" style="font-size:12px;resize:vertical;"
+                  placeholder="Artikelnummern einfügen – eine pro Zeile oder durch Komma/Semikolon getrennt (max. 500)">{{ old('numbers_text', $numbersMode ? implode("\n", $numbers) : '') }}</textarea>
+        @error('numbers_text')<div style="color:var(--danger);font-size:12px;margin-top:4px;">{{ $message }}</div>@enderror
+        <div style="display:flex;gap:8px;margin-top:6px;align-items:center;">
+            <button type="submit" class="btn btn-primary" style="padding:6px 14px;font-size:12px;">Produkte laden</button>
+            <span style="font-size:11px;color:var(--text-3);">Tipp: Spalte direkt aus Excel kopieren und einfügen.</span>
+        </div>
+    </form>
+</details>
 
 {{-- ── Optimization Scope ───────────────────────────────────── --}}
 <div class="opt-group">
@@ -337,6 +396,13 @@ Focus on conversion and high click-through rates in search engines.';
 @include('seo.partials.pagination')
 @endisset
 
+<div class="save-all-bar" id="saveAllBar">
+    <span id="saveAllInfo"></span>
+    <button type="button" class="btn btn-primary" id="saveAllBtn" onclick="saveAll()" style="padding:7px 14px;font-size:13px;">
+        💾 Alle speichern
+    </button>
+</div>
+
 @push('scripts')
 <script>
 const LANG_ID   = @json($selectedLang);
@@ -351,6 +417,7 @@ const ROUTES = {
     analyze:  "{{ route('seo.products.analyze', $project) }}",
     generate: "{{ route('seo.products.generate', $project) }}",
     save:     "{{ route('seo.products.save', $project) }}",
+    saveBatch: "{{ route('seo.products.save-batch', $project) }}",
     prompt:   "{{ route('seo.prompt', $project) }}",
 };
 
@@ -380,6 +447,8 @@ function renderEditPanel(idx, p, aiData = null, analysed = false) {
     const seoVal   = (aiData?.seoText ?? p.description) || '';
     const tl = titleVal.length, dl = descVal.length;
     const seoTxt = seoVal.replace(/<[^>]*>/g,'').length;
+    // KI-Ergebnisse gelten als ungespeicherte Änderung → landen in "Alle speichern".
+    if (aiData) markDirty(idx);
 
     document.getElementById('edit-' + idx).innerHTML = `
     <div class="edit-panel">
@@ -392,7 +461,7 @@ function renderEditPanel(idx, p, aiData = null, analysed = false) {
                 <span id="tc-${idx}" class="char-hint ${tl>60?'over':tl>50?'good':''}">${tl}/60</span>
             </div>
             <input type="text" class="ep-input" id="title-${idx}"
-                   value="${esc(titleVal)}" maxlength="100" oninput="updateCounter(${idx},'title',60)">
+                   value="${esc(titleVal)}" maxlength="100" oninput="updateCounter(${idx},'title',60);markDirty(${idx})">
             <div class="char-bar"><div class="char-bar-fill" id="tb-${idx}" style="width:${Math.min(tl/60*100,100)}%;background:${tl>60?'var(--danger)':tl>50?'var(--success)':'var(--warning)'}"></div></div>
         </div>
 
@@ -402,7 +471,7 @@ function renderEditPanel(idx, p, aiData = null, analysed = false) {
                 <span id="dc-${idx}" class="char-hint ${dl>155?'over':dl>130?'good':''}">${dl}/155</span>
             </div>
             <textarea class="ep-textarea" id="desc-${idx}" rows="3" maxlength="300"
-                      oninput="updateCounter(${idx},'desc',155)">${esc(descVal)}</textarea>
+                      oninput="updateCounter(${idx},'desc',155);markDirty(${idx})">${esc(descVal)}</textarea>
             <div class="char-bar"><div class="char-bar-fill" id="db-${idx}" style="width:${Math.min(dl/155*100,100)}%;background:${dl>155?'var(--danger)':dl>130?'var(--success)':'var(--warning)'}"></div></div>
         </div>
 
@@ -412,7 +481,7 @@ function renderEditPanel(idx, p, aiData = null, analysed = false) {
                 <span id="sc-${idx}" class="char-hint ${seoTxt>=200&&seoTxt<=400?'good':'warn'}">~${seoTxt} Zeichen</span>
             </div>
             <textarea class="ep-textarea" id="seotext-${idx}" rows="8"
-                      oninput="updateSeoPreview(${idx})">${esc(seoVal)}</textarea>
+                      oninput="updateSeoPreview(${idx});markDirty(${idx})">${esc(seoVal)}</textarea>
             ${seoVal ? `<div class="seo-preview-box" id="preview-${idx}">${seoVal}</div>` : ''}
         </div>
 
@@ -420,8 +489,11 @@ function renderEditPanel(idx, p, aiData = null, analysed = false) {
             <button class="btn btn-primary" onclick="saveProduct(${idx},'${products[idx].id}')" style="flex:1;padding:8px;">
                 💾 In Shopware speichern
             </button>
-            <button class="btn btn-secondary" onclick="document.getElementById('edit-${idx}').style.display='none'" style="padding:8px 14px;">
+            <button class="btn btn-secondary" onclick="document.getElementById('edit-${idx}').style.display='none'" style="padding:8px 14px;" title="Einklappen – Änderungen bleiben für „Alle speichern“ vorgemerkt">
                 Schließen
+            </button>
+            <button class="btn btn-secondary" onclick="discardEdit(${idx})" style="padding:8px 14px;" title="Änderungen verwerfen">
+                Verwerfen
             </button>
         </div>
     </div>`;
@@ -506,20 +578,113 @@ async function saveProduct(idx, productId) {
     const data = await res.json();
 
     if (data.success) {
-        // Update local state
-        products[idx] = { ...products[idx], title, metaDesc, description: seoText };
-
-        // Update display
-        const row      = document.getElementById('row-' + idx);
-        row.querySelector('.result-title-link').textContent = title || products[idx].name;
-        row.querySelector('.result-desc').textContent       = metaDesc || '';
-
-        document.getElementById('edit-' + idx).style.display = 'none';
+        applySaved(idx, title, metaDesc, seoText);
         showToast('✅ Gespeichert in Shopware!');
     } else {
         alert('❌ ' + (data.error || 'Unbekannter Fehler'));
     }
 }
+
+function readPanel(idx) {
+    return {
+        productId: products[idx].id,
+        title:    document.getElementById('title-'   + idx)?.value || '',
+        metaDesc: document.getElementById('desc-'     + idx)?.value || '',
+        seoText:  document.getElementById('seotext-'  + idx)?.value || '',
+    };
+}
+
+function applySaved(idx, title, metaDesc, seoText) {
+    products[idx] = { ...products[idx], title, metaDesc, description: seoText };
+    const row = document.getElementById('row-' + idx);
+    row.querySelector('.result-title-link').textContent = title || products[idx].name;
+    row.querySelector('.result-desc').textContent       = metaDesc || '';
+    document.getElementById('edit-' + idx).style.display = 'none';
+    dirty.delete(idx);
+    updateSaveAllBar();
+}
+
+// ── Alle speichern ────────────────────────────────────────────
+// Indizes mit generierten oder bearbeiteten, noch nicht gespeicherten Texten.
+const dirty = new Set();
+const SAVE_BATCH_SIZE = 25;
+let savingAll = false;
+
+function markDirty(idx) {
+    dirty.add(idx);
+    updateSaveAllBar();
+}
+
+function discardEdit(idx) {
+    const panel = document.getElementById('edit-' + idx);
+    panel.innerHTML = '';
+    panel.style.display = 'none';
+    dirty.delete(idx);
+    updateSaveAllBar();
+}
+
+function updateSaveAllBar() {
+    if (savingAll) return;
+    const n = dirty.size;
+    document.getElementById('saveAllBar').classList.toggle('visible', n > 0);
+    document.getElementById('saveAllInfo').textContent =
+        n === 1 ? '1 Produkt mit ungespeicherten Änderungen' : `${n} Produkte mit ungespeicherten Änderungen`;
+    const btn = document.getElementById('saveAllBtn');
+    btn.disabled = false;
+    btn.textContent = `💾 Alle ${n} in Shopware speichern`;
+}
+
+async function saveAll() {
+    if (savingAll || !dirty.size) return;
+    savingAll = true;
+    const btn  = document.getElementById('saveAllBtn');
+    const info = document.getElementById('saveAllInfo');
+    btn.disabled = true;
+
+    const queue = [...dirty].sort((a, b) => a - b);
+    let saved = 0, failed = 0;
+
+    for (let i = 0; i < queue.length; i += SAVE_BATCH_SIZE) {
+        const chunk = queue.slice(i, i + SAVE_BATCH_SIZE);
+        const items = chunk.map(readPanel);
+        info.textContent = `⏳ Speichere ${Math.min(i + chunk.length, queue.length)} / ${queue.length}…`;
+
+        let results = null;
+        try {
+            const res  = await fetch(ROUTES.saveBatch, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf() },
+                body:    JSON.stringify({ langId: LANG_ID, items }),
+            });
+            const data = await res.json();
+            if (data.success) results = data.results;
+        } catch (e) { /* ganzer Block als fehlgeschlagen werten */ }
+
+        chunk.forEach((idx, k) => {
+            const ok = results?.[k]?.success === true;
+            const panel = document.querySelector('#edit-' + idx + ' .edit-panel');
+            if (ok) {
+                applySaved(idx, items[k].title, items[k].metaDesc, items[k].seoText);
+                panel?.classList.remove('save-failed');
+                saved++;
+            } else {
+                document.getElementById('edit-' + idx).style.display = 'block';
+                panel?.classList.add('save-failed');
+                failed++;
+            }
+        });
+    }
+
+    savingAll = false;
+    updateSaveAllBar();
+    showToast(failed
+        ? `⚠️ ${saved} gespeichert, ${failed} fehlgeschlagen (rot markiert)`
+        : `✅ ${saved} Produkte in Shopware gespeichert!`);
+}
+
+window.addEventListener('beforeunload', e => {
+    if (dirty.size) { e.preventDefault(); e.returnValue = ''; }
+});
 
 // ── Batch optimize ────────────────────────────────────────────
 // Tageskontingent des Tarifs erreicht → Batch-Lauf abbrechen.
