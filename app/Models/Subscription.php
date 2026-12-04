@@ -43,12 +43,36 @@ class Subscription extends Model
 
     public function isActive(): bool
     {
-        return $this->status === 'active' || $this->isOnTrial();
+        return $this->status === 'active'
+            || $this->isOnTrial()
+            || $this->isCancelledButRunning();
     }
 
+    /**
+     * Testphase läuft noch – auch wenn sie bereits gekündigt wurde.
+     */
     public function isOnTrial(): bool
     {
-        return $this->status === 'trial' && $this->trial_ends_at?->isFuture();
+        $trialRow = $this->status === 'trial'
+            || ($this->status === 'cancelled' && ! $this->paypal_subscription_id);
+
+        return $trialRow && (bool) $this->trial_ends_at?->isFuture();
+    }
+
+    /**
+     * Gekündigt, aber die Laufzeit (Testphase bzw. bezahlte Periode) ist noch nicht vorbei.
+     */
+    public function isCancelledButRunning(): bool
+    {
+        return $this->status === 'cancelled' && (bool) $this->accessEndsAt()?->isFuture();
+    }
+
+    /**
+     * Bis wann der Zugang nach einer Kündigung bestehen bleibt.
+     */
+    public function accessEndsAt(): ?\Illuminate\Support\Carbon
+    {
+        return $this->paypal_subscription_id ? $this->current_period_end : $this->trial_ends_at;
     }
 
     public function isTrial(): bool

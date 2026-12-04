@@ -161,6 +161,18 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
                             ->orWhere(function ($trial) {
                                 $trial->where('status', 'trial')
                                     ->where('trial_ends_at', '>', now());
+                            })
+                            // Gekündigt, aber bereits bezahlt bzw. Testphase noch nicht vorbei:
+                            // Zugang bleibt bis zum Ende der Laufzeit bestehen.
+                            ->orWhere(function ($cancelledTrial) {
+                                $cancelledTrial->where('status', 'cancelled')
+                                    ->whereNull('paypal_subscription_id')
+                                    ->where('trial_ends_at', '>', now());
+                            })
+                            ->orWhere(function ($cancelledPaid) {
+                                $cancelledPaid->where('status', 'cancelled')
+                                    ->whereNotNull('paypal_subscription_id')
+                                    ->where('current_period_end', '>', now());
                             });
                     })
                     ->latest();

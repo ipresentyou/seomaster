@@ -262,12 +262,14 @@
     <div class="plan-actions">
         @if($subscription->status !== 'cancelled')
             <form method="POST" action="{{ route('subscription.cancel-plan') }}"
-                  onsubmit="return confirm('Abo wirklich kündigen? Es läuft bis Periodenende.')">
+                  onsubmit="return confirm({{ Js::from($subscription->isOnTrial()
+                      ? 'Testphase wirklich kündigen? Du kannst SEOMaster noch bis ' . $subscription->trial_ends_at->format('d.m.Y') . ' nutzen.'
+                      : 'Abo wirklich kündigen? Es läuft bis zum Ende der bezahlten Periode.') }})">
                 @csrf
                 <button type="submit" class="btn btn-secondary btn-sm">Kündigen</button>
             </form>
         @else
-            <span class="badge badge-red">Gekündigt · läuft ab {{ $subscription->current_period_end?->format('d.m.Y') }}</span>
+            <span class="badge badge-red">Gekündigt · Zugang bis {{ $subscription->accessEndsAt()?->format('d.m.Y') }}</span>
         @endif
     </div>
 </div>

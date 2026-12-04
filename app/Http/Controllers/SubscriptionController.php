@@ -225,10 +225,15 @@ class SubscriptionController extends Controller
             return back()->withErrors(['sub' => 'Kein aktives Abonnement gefunden.']);
         }
 
+        if ($sub->status === 'cancelled') {
+            return back()->withErrors(['sub' => 'Dein Abo ist bereits gekündigt.']);
+        }
+
         if ($sub->status === 'trial') {
+            // Testphase läuft bis zum Ende weiter, wird danach aber nicht verlängert.
             $sub->update(['status' => 'cancelled', 'cancelled_at' => now()]);
             return redirect()->route('subscription.index')
-                ->with('success', 'Trial beendet.');
+                ->with('success', 'Testphase gekündigt. Du kannst SEOMaster noch bis ' . $sub->trial_ends_at->format('d.m.Y') . ' nutzen.');
         }
 
         if (! $sub->paypal_subscription_id) {
