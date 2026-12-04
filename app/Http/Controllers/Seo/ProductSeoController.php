@@ -372,6 +372,7 @@ class ProductSeoController extends BaseSeoController
     {
         return $this->guardJson(function () use ($request, $project) {
             $this->bootProject($project);
+            if ($denied = $this->denyWithoutBatch()) return $denied;
 
             $v = $request->validate([
                 'langId'             => 'required|string',

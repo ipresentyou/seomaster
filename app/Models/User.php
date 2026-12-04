@@ -121,6 +121,34 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return $this->activeSubscription?->isActive() ?? false;
     }
 
+    /**
+     * Zugriff auf Batch-Funktionen ("Alle optimieren", "Alle speichern"):
+     * 'plan' ab Professional (Feature bulk_generate), 'trial' während einer
+     * laufenden Testphase (damit Interessenten sie ausprobieren können), sonst null.
+     */
+    public function batchAccess(): ?string
+    {
+        if ($this->hasRole('admin')) {
+            return 'plan';
+        }
+
+        $sub = $this->activeSubscription;
+        if (! $sub || ! $sub->isActive()) {
+            return null;
+        }
+
+        if (in_array('bulk_generate', $sub->plan->features ?? [], true)) {
+            return 'plan';
+        }
+
+        return $sub->isOnTrial() ? 'trial' : null;
+    }
+
+    public function canUseBatch(): bool
+    {
+        return $this->batchAccess() !== null;
+    }
+
     public function canUseFeature(string $feature): bool
     {
         if ($this->hasRole('admin')) {

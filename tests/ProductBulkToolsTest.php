@@ -49,7 +49,7 @@ class ProductBulkToolsTest extends TestCase
             'name' => 'Shop Tester', 'email' => uniqid() . '@example.test', 'password' => 'unused',
             'status' => 'active', 'email_verified_at' => now(), 'onboarding_completed_at' => now(),
         ]);
-        $plan = SubscriptionPlan::firstOrCreate(['slug' => 'pro'], ['name' => 'Pro', 'price_monthly' => 49]);
+        $plan = SubscriptionPlan::firstOrCreate(['slug' => 'pro'], ['name' => 'Pro', 'price_monthly' => 49, 'features' => ['seo_products', 'bulk_generate']]);
         Subscription::create([
             'user_id' => $this->user->id, 'subscription_plan_id' => $plan->id,
             'status' => 'active', 'current_period_end' => now()->addMonth(),
@@ -215,5 +215,83 @@ class ProductBulkToolsTest extends TestCase
             ->assertStatus(422);
 
         Http::assertNotSent(fn (HttpRequest $r) => $r->method() === 'PATCH');
+    }
+
+    private function switchToStarter(string $status, ?string $trialEnds = null): void
+    {
+        $starter = SubscriptionPlan::firstOrCreate(['slug' => 'starter'], ['name' => 'Starter', 'price_monthly' => 19, 'features' => ['seo_products']]);
+        $this->user->activeSubscription()->update([
+            'subscription_plan_id' => $starter->id, 'status' => $status,
+            'trial_ends_at' => $trialEnds ? now()->modify($trialEnds) : null,
+        ]);
+        $this->user->unsetRelation('activeSubscription');
+    }
+
+    public function test_starter_plan_cannot_use_batch_functions(): void
+    {
+        $this->switchToStarter('active');
+        $this->fakeShop(products: [['id' => 'p1', 'name' => 'Heizkörper 1', 'productNumber' => 'HK-1', 'translated' => []]]);
+
+        $this->assertNull($this->user->fresh()->batchAccess());
+
+        $this->actingAs($this->user)
+            ->postJson(route('seo.products.save-batch', $this->project), ['langId' => self::LANG, 'items' => [['productId' => 'p1', 'title' => 'T']]])
+            ->assertForbidden();
+        Http::assertNotSent(fn (HttpRequest $r) => $r->method() === 'PATCH');
+
+        $this->actingAs($this->user)
+            ->get(route('seo.products', ['project' => $this->project, 'sc' => self::SC, 'lang' => self::LANG]))
+            ->assertOk()
+            ->assertSee('Alle optimieren · ab Professional')
+            ->assertDontSee('id="saveAllBar"', false)
+            ->assertDontSee('onclick="generateAll()"', false);
+    }
+
+    public function test_starter_trial_can_use_batch_functions_with_hint(): void
+    {
+        $this->switchToStarter('trial', '+3 days');
+        $this->fakeShop(products: [['id' => 'p1', 'name' => 'Heizkörper 1', 'productNumber' => 'HK-1', 'translated' => []]]);
+
+        $this->assertSame('trial', $this->user->fresh()->batchAccess());
+
+        $this->actingAs($this->user)
+            ->postJson(route('seo.products.save-batch', $this->project), ['langId' => self::LANG, 'items' => [['productId' => 'p1', 'title' => 'T']]])
+            ->assertOk();
+
+        $this->actingAs($this->user)
+            ->get(route('seo.products', ['project' => $this->project, 'sc' => self::SC, 'lang' => self::LANG]))
+            ->assertOk()
+            ->assertSee('onclick="generateAll()"', false)
+            ->assertSee('id="saveAllBar"', false)
+            ->assertSee('Batch in der Testphase frei');
+    }
+
+    public function test_pro_plan_has_batch_without_trial_hint(): void
+    {
+        $this->fakeShop();
+        $this->assertSame('plan', $this->user->batchAccess());
+
+        $this->actingAs($this->user)
+            ->get(route('seo.products', ['project' => $this->project, 'sc' => self::SC, 'lang' => self::LANG]))
+            ->assertOk()
+            ->assertSee('onclick="generateAll()"', false)
+            ->assertDontSee('Batch in der Testphase frei');
+    }
+
+    public function test_migration_adds_bulk_generate_to_pro_and_agency_only(): void
+    {
+        $starter = SubscriptionPlan::firstOrCreate(['slug' => 'starter'], ['name' => 'Starter', 'price_monthly' => 19, 'features' => ['seo_products']]);
+        $agency  = SubscriptionPlan::firstOrCreate(['slug' => 'agency'], ['name' => 'Agency', 'price_monthly' => 149, 'features' => ['seo_products', 'csv_import']]);
+        $migration = require database_path('migrations/2026_12_04_000001_add_bulk_generate_feature_to_plans.php');
+
+        $migration->up();
+        $migration->up(); // idempotent
+
+        $this->assertSame(['seo_products', 'csv_import', 'bulk_generate'], $agency->fresh()->features);
+        $this->assertSame(['seo_products', 'bulk_generate'], SubscriptionPlan::where('slug', 'pro')->first()->features);
+        $this->assertSame(['seo_products'], $starter->fresh()->features);
+
+        $migration->down();
+        $this->assertSame(['seo_products', 'csv_import'], $agency->fresh()->features);
     }
 }

@@ -131,9 +131,14 @@
             <button type="button" class="btn btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="analyzeAll()">
                 🔍 Alle analysieren
             </button>
+            @include('seo.partials.batch-trial-hint')
+            @if(auth()->user()->canUseBatch())
             <button type="button" class="btn btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="generateAll()">
                 ✨ Alle optimieren
             </button>
+            @else
+                @include('seo.partials.batch-locked', ['label' => 'Alle optimieren'])
+            @endif
         </div>
     </div>
 </form>

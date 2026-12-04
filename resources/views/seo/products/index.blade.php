@@ -207,9 +207,14 @@
         </select>
         <button type="submit" class="btn btn-primary" style="padding:7px 14px;font-size:13px;">Laden</button>
         <div class="toolbar-right">
+            @include('seo.partials.batch-trial-hint')
+            @if(auth()->user()->canUseBatch())
             <button type="button" class="btn btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="generateAll()">
                 ✨ Alle optimieren
             </button>
+            @else
+                @include('seo.partials.batch-locked', ['label' => 'Alle optimieren'])
+            @endif
         </div>
     </div>
 </form>
@@ -396,12 +401,14 @@ Focus on conversion and high click-through rates in search engines.';
 @include('seo.partials.pagination')
 @endisset
 
+@if(auth()->user()->canUseBatch())
 <div class="save-all-bar" id="saveAllBar">
     <span id="saveAllInfo"></span>
     <button type="button" class="btn btn-primary" id="saveAllBtn" onclick="saveAll()" style="padding:7px 14px;font-size:13px;">
         💾 Alle speichern
     </button>
 </div>
+@endif
 
 @push('scripts')
 <script>
@@ -624,7 +631,8 @@ function discardEdit(idx) {
 }
 
 function updateSaveAllBar() {
-    if (savingAll) return;
+    // Ohne Batch-Tarif gibt es die Leiste nicht; gespeichert wird dann einzeln.
+    if (savingAll || !document.getElementById('saveAllBar')) return;
     const n = dirty.size;
     document.getElementById('saveAllBar').classList.toggle('visible', n > 0);
     document.getElementById('saveAllInfo').textContent =

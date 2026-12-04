@@ -135,12 +135,17 @@
         </label>
         <button type="submit" class="btn btn-primary" style="padding:7px 14px;font-size:13px;">Laden</button>
         <div class="toolbar-right">
+            @include('seo.partials.batch-trial-hint')
+            @if(auth()->user()->canUseBatch())
             <button type="button" class="btn btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="generateAll()">
                 ✨ Alle generieren
             </button>
             <button type="button" class="btn btn-primary" style="padding:7px 14px;font-size:13px;" onclick="batchSave()" id="batch-save-btn" disabled>
                 💾 Alle speichern (<span id="pending-count">0</span>)
             </button>
+            @else
+                @include('seo.partials.batch-locked', ['label' => 'Alle generieren & speichern'])
+            @endif
         </div>
     </div>
 </form>
@@ -279,8 +284,11 @@ const esc  = t => { const d=document.createElement('div'); d.textContent=t; retu
 const pendingItems = {};
 function updatePendingCount() {
     const count = Object.keys(pendingItems).length;
+    // Im Starter-Tarif gibt es den Sammel-Knopf nicht.
+    const btn = document.getElementById('batch-save-btn');
+    if (!btn) return;
     document.getElementById('pending-count').textContent = count;
-    document.getElementById('batch-save-btn').disabled = count === 0;
+    btn.disabled = count === 0;
 }
 
 // ── Edit panel ────────────────────────────────────────────────

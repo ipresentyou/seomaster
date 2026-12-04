@@ -223,6 +223,7 @@ class AltTextController extends BaseSeoController
     {
         return $this->guardJson(function () use ($request, $project) {
             $this->bootProject($project);
+            if ($denied = $this->denyWithoutBatch()) return $denied;
 
             $v = $request->validate([
                 'items'           => 'required|array|max:100',

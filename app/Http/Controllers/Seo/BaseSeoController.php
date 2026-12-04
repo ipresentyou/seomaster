@@ -52,6 +52,14 @@ abstract class BaseSeoController extends Controller
         );
     }
 
+    /** 403-Antwort, wenn der Tarif keine Batch-Funktionen enthält, sonst null. */
+    protected function denyWithoutBatch(): ?JsonResponse
+    {
+        return auth()->user()?->canUseBatch()
+            ? null
+            : $this->err('Batch-Funktionen sind ab dem Tarif Professional verfügbar.', 403);
+    }
+
     // ── JSON helpers ──────────────────────────────────────────────────────────
 
     protected function ok(array $data = []): JsonResponse
