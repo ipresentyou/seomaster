@@ -255,7 +255,7 @@
             Du erreichst uns auch unter:<br>
             <strong>E-Mail:</strong> <a href="mailto:support@seomaster.de">support@seomaster.de</a><br>
             <strong>Antwortzeit:</strong> Normalerweise innerhalb von 24 Stunden<br>
-            <strong>Support-Zeiten:</strong> Mo-Fr, 9:00-18:00 Uhr
+            <strong>Support-Zeiten:</strong> Mo–Fr, 9:00–16:00 Uhr
         </p>
     </div>
 </div>
