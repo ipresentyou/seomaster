@@ -158,6 +158,14 @@ abstract class BaseSeoController extends Controller
         $salesChannels = $this->shopware->getSalesChannels();
         $domains      = $this->shopware->getDomains();
 
+        // Nur Verkaufskanäle mit Storefront-Domain anbieten: Datenfeeds oder
+        // Kanäle ohne Domain haben weder Sprachen noch SEO-URLs. Sonst würde
+        // z. B. ein Feed als erster Kanal vorausgewählt und die Liste bliebe leer.
+        $withDomains = array_intersect_key($salesChannels ?? [], array_filter($domains));
+        if ($withDomains) {
+            $salesChannels = $withDomains;
+        }
+
         // Auto-select first SC/lang if none given (for initial page load)
         $sc   = $selectedSc   ?: (string) array_key_first($salesChannels ?? []);
         $lang = $selectedLang ?: (string) array_key_first($domains[$sc] ?? []);
