@@ -38,6 +38,8 @@ class SendRenewalReminderJob implements ShouldQueue
 
         $subscriptions = Subscription::query()
             ->where('status', 'active')
+            // Nur PayPal-Abos verlängern sich automatisch; manuelle Abos (Rechnung) nicht.
+            ->whereNotNull('paypal_subscription_id')
             ->whereDate('current_period_end', $targetDate->toDateString())
             ->with('user', 'plan')
             ->get();

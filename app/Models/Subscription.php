@@ -43,9 +43,28 @@ class Subscription extends Model
 
     public function isActive(): bool
     {
-        return $this->status === 'active'
+        return ($this->status === 'active' && ! $this->isManualExpired())
             || $this->isOnTrial()
             || $this->isCancelledButRunning();
+    }
+
+    /**
+     * Manuell freigeschaltet (z. B. Zahlung per Rechnung) statt über PayPal.
+     */
+    public function isManual(): bool
+    {
+        return ! $this->paypal_subscription_id;
+    }
+
+    /**
+     * Manuelles Abo, dessen Laufzeit abgelaufen ist. Ohne Laufzeitende gilt es unbegrenzt.
+     */
+    public function isManualExpired(): bool
+    {
+        return $this->status === 'active'
+            && $this->isManual()
+            && $this->current_period_end !== null
+            && ! $this->current_period_end->isFuture();
     }
 
     /**

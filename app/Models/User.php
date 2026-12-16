@@ -185,7 +185,15 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     {
         return $this->hasOne(Subscription::class)
                     ->where(function ($query) {
-                        $query->where('status', 'active')
+                        // Aktiv – manuell freigeschaltete Abos (ohne PayPal) nur bis Laufzeitende.
+                        $query->where(function ($active) {
+                                $active->where('status', 'active')
+                                    ->where(function ($running) {
+                                        $running->whereNotNull('paypal_subscription_id')
+                                            ->orWhereNull('current_period_end')
+                                            ->orWhere('current_period_end', '>', now());
+                                    });
+                            })
                             ->orWhere(function ($trial) {
                                 $trial->where('status', 'trial')
                                     ->where('trial_ends_at', '>', now());

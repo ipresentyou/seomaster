@@ -2,6 +2,7 @@
 
 use App\Jobs\CleanupOldDataJob;
 use App\Jobs\ExpireTrialsJob;
+use App\Jobs\ExpireManualSubscriptionsJob;
 use App\Jobs\SendPaymentFailedReminderJob;
 use App\Jobs\SendRenewalReminderJob;
 use App\Jobs\SendTrialWarningJob;
@@ -47,6 +48,13 @@ Schedule::job(new ExpireTrialsJob())
     ->withoutOverlapping()
     ->onFailure(fn() => \Illuminate\Support\Facades\Log::error('[Schedule] expire-trials failed'));
 
+// Manuell freigeschaltete Abos (Rechnung): Admin 3 Tage vorher erinnern, nach Ablauf beenden.
+Schedule::job(new ExpireManualSubscriptionsJob(3))
+    ->dailyAt('00:10')
+    ->name('expire-manual-subscriptions')
+    ->withoutOverlapping()
+    ->onFailure(fn() => \Illuminate\Support\Facades\Log::error('[Schedule] expire-manual-subscriptions failed'));
+
 // ─── 3. Renewal Reminders ─────────────────────────────────────────────────────
 // Remind active subscribers 14 days before annual renewal (e.g. €490 charge upcoming).
 // Monthly subscribers also get a 3-day heads up.
@@ -89,6 +97,7 @@ Schedule::job(new CleanupOldDataJob())
 // Manual trigger commands for admin/ops use:
 //
 //   php artisan lavarell:expire-trials
+//   php artisan seomaster:expire-manual-subscriptions --days=3
 //   php artisan lavarell:trial-warnings --days=3
 //   php artisan lavarell:cleanup
 
@@ -96,6 +105,11 @@ Artisan::command('lavarell:expire-trials', function () {
     dispatch(new ExpireTrialsJob());
     $this->info('ExpireTrialsJob dispatched.');
 })->purpose('Manually expire all overdue trials and notify users');
+
+Artisan::command('seomaster:expire-manual-subscriptions {--days=3}', function () {
+    dispatch(new ExpireManualSubscriptionsJob((int) $this->option('days')));
+    $this->info('ExpireManualSubscriptionsJob dispatched.');
+})->purpose('Abgelaufene manuelle Abos (Rechnung) beenden und Admin erinnern');
 
 Artisan::command('lavarell:trial-warnings {--days=3}', function () {
     $days = (int) $this->option('days');

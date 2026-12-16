@@ -1,0 +1,3 @@
+# Install as /etc/cron.d/seomaster-manual-subscriptions (root:root, mode 0644).
+# Täglich: abgelaufene manuelle Abos (Zahlung per Rechnung) beenden, Admin 3 Tage vorher erinnern.
+10 0 * * * www-data cd /var/www/seomaster && /usr/bin/php artisan seomaster:expire-manual-subscriptions --days=3 >> /var/www/seomaster/storage/logs/manual-subscriptions.log 2>&1
