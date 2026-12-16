@@ -360,6 +360,15 @@
             display: flex; align-items: center; gap: 10px;
         }
         .pricing-features li:last-child { border-bottom: none; }
+        .pricing-note {
+            max-width: 760px; margin: 40px auto 0; padding: 24px 28px;
+            background: var(--bg, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 12px;
+            font-size: 14px; color: var(--text-3); line-height: 1.6;
+        }
+        .pricing-note h3 { font-size: 15px; color: var(--text-1, inherit); margin: 0 0 8px; }
+        .pricing-note h3:not(:first-child) { margin-top: 20px; }
+        .pricing-note p { margin: 0 0 8px; }
+        .pricing-note ul { margin: 0 0 8px 18px; }
         .check { color: var(--green); font-size: 16px; flex-shrink: 0; }
         .cross { color: var(--text-4); font-size: 16px; flex-shrink: 0; }
 
@@ -676,7 +685,7 @@
     <div class="section-inner">
         <div class="section-tag">Preise</div>
         <h2 class="section-title" style="text-align:center">Transparent. Fair. Skalierbar.</h2>
-        <p class="section-sub" style="margin:0 auto; text-align:center">Starten Sie kostenlos — upgraden Sie wenn Sie wachsen. Keine Einrichtungsgebühr, keine versteckten Kosten.</p>
+        <p class="section-sub" style="margin:0 auto; text-align:center">Starten Sie mit 3 Tagen kostenlosem Test. Keine Einrichtungsgebühr. Die Texte erstellt die KI über Ihren eigenen OpenAI- oder Gemini-Zugang, die KI-Kosten rechnet Ihr Anbieter direkt mit Ihnen ab.</p>
 
         <div class="pricing-grid">
             <div class="pricing-card">
@@ -686,7 +695,8 @@
                 <div class="pricing-desc">Perfekt zum Ausprobieren und für kleine Shops. Start mit 3 Tagen kostenlosem Test.</div>
                 <ul class="pricing-features">
                     <li><span class="check">✓</span> 1 Projekt / Shop</li>
-                    <li><span class="check">✓</span> 100 SEO-Generierungen/Tag</li>
+                    <li><span class="check">✓</span> 100 KI-Generierungen/Tag</li>
+                    <li><span class="check">✓</span> Mit eigenem OpenAI- oder Gemini-API-Key</li>
                     <li><span class="check">✓</span> Produkt- &amp; Kategorie-Editor</li>
                     <li><span class="check">✓</span> Alt-Text Generator</li>
                     <li><span class="cross">—</span> Batch-Optimierung</li>
@@ -703,10 +713,11 @@
                 <div class="pricing-desc">Für wachsende Shops mit mehreren Projekten.</div>
                 <ul class="pricing-features">
                     <li><span class="check">✓</span> 3 Projekte / Shops</li>
-                    <li><span class="check">✓</span> 500 SEO-Generierungen/Tag</li>
+                    <li><span class="check">✓</span> 500 KI-Generierungen/Tag</li>
+                    <li><span class="check">✓</span> Mit eigenem OpenAI- oder Gemini-API-Key</li>
                     <li><span class="check">✓</span> Alle Editoren</li>
                     <li><span class="check">✓</span> Batch-Optimierung</li>
-                    <li><span class="check">✓</span> Google Search Console Integration</li>
+                    <li><span class="cross">—</span> Google Search Console Integration (demnächst)</li>
                     <li><span class="cross">—</span> Priority Support</li>
                 </ul>
                 <a href="{{ route('register') }}" class="btn btn-primary" style="text-align:center; justify-content:center">Jetzt starten →</a>
@@ -719,14 +730,28 @@
                 <div class="pricing-desc">Für Agenturen, die mehrere Kundenshops verwalten.</div>
                 <ul class="pricing-features">
                     <li><span class="check">✓</span> Bis zu 20 Projekte / Shops</li>
-                    <li><span class="check">✓</span> 2.000 SEO-Generierungen/Tag</li>
+                    <li><span class="check">✓</span> 2.000 KI-Generierungen/Tag</li>
+                    <li><span class="check">✓</span> Mit eigenem OpenAI- oder Gemini-API-Key</li>
                     <li><span class="check">✓</span> Alle Editoren + Batch-Optimierung</li>
-                    <li><span class="check">✓</span> CSV-Import</li>
-                    <li><span class="check">✓</span> White-Label Option</li>
                     <li><span class="check">✓</span> Priority Support</li>
                 </ul>
                 <a href="{{ route('register') }}" class="btn btn-outline" style="text-align:center; justify-content:center">Jetzt starten →</a>
             </div>
+        </div>
+
+        <div class="pricing-note">
+            <h3>Enterprise: für große Sortimente</h3>
+            <p>Sie möchten zehntausende Artikel optimieren? Im individuellen Enterprise-Paket gibt es kein Tageslimit. Artikellisten werden im Hintergrund über eine Warteschlange abgearbeitet, auch über mehrere Tage. Optimierte Artikel werden in Shopware per Tag gekennzeichnet, dazu kommt ein Optimierungsprotokoll mit Export. Die Abarbeitung von Listen im Hintergrund gibt es nur in diesem Paket. <a href="{{ route('contact.index') }}" style="color:var(--blue);">Individuelles Angebot anfragen</a></p>
+            <h3>Was zählt als KI-Generierung?</h3>
+            <p>Jede erfolgreiche Anfrage an die KI zählt als eine Generierung:</p>
+            <ul>
+                <li>Meta-Daten für ein Produkt oder eine Kategorie (Meta-Title, Meta-Description und Keywords zusammen)</li>
+                <li>ein Alt-Text für ein Bild</li>
+                <li>ein SEO-Text (Produkt- oder Kategoriebeschreibung)</li>
+            </ul>
+            <p>Beispiel: Meta-Daten und SEO-Text für ein Produkt sind 2 Generierungen. Jede Sprache wird einzeln generiert. Das Laden von Produkten und das Speichern in Shopware zählen nicht.</p>
+            <h3>Eigener KI-Zugang erforderlich</h3>
+            <p>SEOmaster nutzt Ihren eigenen API-Key von OpenAI oder Google Gemini. Die KI-Kosten rechnet Ihr Anbieter direkt mit Ihnen ab, sie sind nicht im Tarif enthalten. Mit dem Standardmodell kostet eine Generierung in der Regel nur Bruchteile eines Cents. Ein ChatGPT-Abo (z.&nbsp;B. Plus oder Team) reicht nicht aus, Sie benötigen einen API-Zugang. In der kostenlosen Testphase brauchen Sie noch keinen eigenen Key, dort stehen Ihnen 10 Generierungen pro Tag zur Verfügung.</p>
         </div>
     </div>
 </section>
@@ -790,8 +815,12 @@
                 <p class="faq-a">Absolut. SEOmaster erkennt alle in Shopware konfigurierten Sprachen und Sales Channels. Sie können für jede Sprache separat optimieren — die KI schreibt automatisch in der richtigen Sprache.</p>
             </details>
             <details class="faq-item">
-                <summary class="faq-q">Kann ich meinen eigenen OpenAI-Key nutzen?</summary>
-                <p class="faq-a">Ja. Im Professional und Agency Plan können Sie Ihren eigenen OpenAI API Key hinterlegen. So behalten Sie die volle Kontrolle über Kosten und Datenverarbeitung.</p>
+                <summary class="faq-q">Brauche ich einen eigenen KI-Zugang?</summary>
+                <p class="faq-a">Ja, in allen Tarifen. SEOmaster nutzt Ihren eigenen API-Key von OpenAI oder Google Gemini, den Sie unter „API Credentials“ hinterlegen. Die KI-Kosten rechnet Ihr Anbieter direkt mit Ihnen ab. So behalten Sie die volle Kontrolle über Kosten und Datenverarbeitung. Ein ChatGPT-Abo reicht dafür nicht aus, Sie benötigen einen API-Zugang (z.&nbsp;B. unter platform.openai.com). In der Testphase ist noch kein eigener Key nötig.</p>
+            </details>
+            <details class="faq-item">
+                <summary class="faq-q">Was zählt als KI-Generierung?</summary>
+                <p class="faq-a">Jede erfolgreiche KI-Anfrage: Meta-Daten für ein Produkt oder eine Kategorie (Title, Description und Keywords zusammen), ein Alt-Text oder ein SEO-Text. Meta-Daten und SEO-Text für ein Produkt sind also 2 Generierungen, jede Sprache zählt einzeln. Laden und Speichern zählen nicht. Ihren Verbrauch sehen Sie im Dashboard unter „KI-Verbrauch“.</p>
             </details>
         </div>
     </div>

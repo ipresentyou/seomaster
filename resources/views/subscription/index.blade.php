@@ -281,7 +281,7 @@
 @endif
 <div class="pricing-header">
     <h2>Plan wählen oder wechseln</h2>
-    <div style="color:var(--text-3);font-size:13px;">Einmalig 3 Tage gratis testen (inkl. 10 KI-Calls/Tag ohne eigenen API-Key). Danach mit einem PayPal-Abonnement weiterarbeiten.</div>
+    <div style="color:var(--text-3);font-size:13px;">Einmalig 3 Tage gratis testen (inkl. 10 KI-Generierungen/Tag ohne eigenen API-Key). Danach mit einem PayPal-Abonnement und deinem eigenen OpenAI- oder Gemini-API-Key weiterarbeiten.</div>
     <div style="display:flex;align-items:center;justify-content:center;margin-top:10px;">
         <div class="billing-toggle">
             <button class="toggle-btn active" id="btn-monthly" onclick="setBilling('monthly')">Monatlich</button>
@@ -352,7 +352,11 @@
                 </li>
                 <li>
                     <span class="check">✓</span>
-                    <span>{{ number_format($plan->max_api_calls_per_day) }} API-Calls/Tag</span>
+                    <span>{{ number_format($plan->max_api_calls_per_day, 0, ',', '.') }} KI-Generierungen/Tag</span>
+                </li>
+                <li>
+                    <span class="check">✓</span>
+                    <span>Mit eigenem OpenAI- oder Gemini-API-Key</span>
                 </li>
                 @foreach(($plan->features ?? []) as $feature)
                     @php
@@ -360,9 +364,12 @@
                             'seo_products'   => ['label' => 'Produkte SEO', 'icon' => '🏷️'],
                             'seo_categories' => ['label' => 'Kategorien SEO', 'icon' => '📁'],
                             'alt_text'       => ['label' => 'Alt-Text Generator (KI)', 'icon' => '🖼️'],
-                            'gsc_dashboard'  => ['label' => 'GSC Dashboard', 'icon' => '📊'],
+                            'gsc_dashboard'  => ['label' => 'Google Search Console (demnächst)', 'icon' => '📊'],
+                            'gsc_integration' => ['label' => 'Google Search Console (demnächst)', 'icon' => '📊'],
                             'bulk_generate'  => ['label' => 'Bulk-Generierung', 'icon' => '⚡'],
-                            'export_csv'     => ['label' => 'CSV Export', 'icon' => '📤'],
+                            'export_csv'     => ['label' => 'CSV-Export (demnächst)', 'icon' => '📤'],
+                            'bulk_export'    => ['label' => 'CSV-Export (demnächst)', 'icon' => '📤'],
+                            'priority_support' => ['label' => 'Priority Support', 'icon' => '⭐'],
                         ];
                         $fl = $featureLabels[$feature] ?? ['label' => $feature, 'icon' => '✓'];
                     @endphp
@@ -400,6 +407,16 @@
             @endif
         </div>
     @endforeach
+</div>
+
+{{-- ── Hinweis KI-Generierungen & eigener Key ─────────────── --}}
+<div style="max-width:760px; margin:0 auto 32px; padding:20px 24px; border:1px solid var(--border, var(--card-border)); border-radius:12px; background:var(--card-bg); font-size:13px; color:var(--text-2); line-height:1.6;">
+    <div style="font-weight:600; color:var(--text-1); margin-bottom:6px;">Enterprise: für große Sortimente</div>
+    <div>Kein Tageslimit, Abarbeitung von Artikellisten im Hintergrund über eine Warteschlange, Kennzeichnung optimierter Artikel per Shopware-Tag und Optimierungsprotokoll mit Export. Die Abarbeitung von Listen im Hintergrund gibt es nur im individuellen Enterprise-Paket. <a href="{{ route('contact.index') }}">Angebot anfragen</a></div>
+    <div style="font-weight:600; color:var(--text-1); margin:14px 0 6px;">Was zählt als KI-Generierung?</div>
+    <div>Jede erfolgreiche KI-Anfrage zählt als eine Generierung: Meta-Daten für ein Produkt oder eine Kategorie (Meta-Title, Meta-Description und Keywords zusammen), ein Alt-Text oder ein SEO-Text. Meta-Daten und SEO-Text für ein Produkt sind also 2 Generierungen, jede Sprache zählt einzeln. Laden und Speichern in Shopware zählen nicht.</div>
+    <div style="font-weight:600; color:var(--text-1); margin:14px 0 6px;">Eigener KI-Zugang erforderlich</div>
+    <div>SEOmaster nutzt deinen eigenen API-Key von OpenAI oder Google Gemini. Hinterlege ihn unter <a href="{{ route('credentials.index') }}">API Credentials</a>. Die KI-Kosten rechnet dein Anbieter direkt mit dir ab, sie sind nicht im Tarif enthalten. Ein ChatGPT-Abo (z.&nbsp;B. Plus oder Team) reicht nicht aus, du brauchst einen API-Zugang, z.&nbsp;B. unter platform.openai.com.</div>
 </div>
 
 {{-- ── Invoice History ────────────────────────────────────── --}}
