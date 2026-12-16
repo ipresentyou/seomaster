@@ -223,7 +223,7 @@
     ">
         <div style="background:#0e0e1a; border:1px solid rgba(244,63,94,0.3); border-radius:14px; padding:32px; max-width:400px; width:100%;">
             <div style="font-size:24px; margin-bottom:12px;">⚠️</div>
-            <div style="font-size:16px; font-weight:600; color:var(--text-1); margin-bottom:8px;">Account wirklich löschen?</div>
+            <div style="font-size:16px; font-weight:500; color:var(--text-1); margin-bottom:8px;">Account wirklich löschen?</div>
             <p style="font-size:13px; color:var(--text-2); margin-bottom:20px; line-height:1.6;">
                 Gib dein Passwort ein, um die Löschung zu bestätigen. Alle Daten werden sofort entfernt.
             </p>

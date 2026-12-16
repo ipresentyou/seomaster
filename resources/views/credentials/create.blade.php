@@ -56,7 +56,7 @@
 }
 
 .form-section-title {
-    font-size: 13px; font-weight: 600;
+    font-size: 13px; font-weight: 500;
     color: var(--text-2);
     text-transform: uppercase;
     letter-spacing: 0.07em;
@@ -113,7 +113,7 @@
 
     {{-- ── Provider Selector ────────────────────────────────── --}}
     <div>
-        <div style="font-size:12px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;">
+        <div style="font-size:12px;font-weight:500;color:var(--text-3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;">
             Dienst wählen
         </div>
         <div class="provider-selector">
@@ -196,7 +196,7 @@
             </div>
 
             <div style="background:rgba(124,58,237,0.06);border:1px solid rgba(124,58,237,0.2);border-radius:10px;padding:14px 16px;font-size:12px;color:var(--text-2);line-height:1.8;">
-                <div style="font-weight:600;color:var(--text-1);margin-bottom:8px;">📋 So erstellst du eine Shopware-Integration:</div>
+                <div style="font-weight:500;color:var(--text-1);margin-bottom:8px;">📋 So erstellst du eine Shopware-Integration:</div>
                 <ol style="margin:0;padding-left:18px;">
                     <li>Shopware Admin öffnen (z.B. <code style="font-size:11px;">dein-shop.de/admin</code>)</li>
                     <li><strong>Einstellungen</strong> → <strong>System</strong> → <strong>Integrationen</strong></li>
@@ -226,7 +226,7 @@
             </div>
 
             <div style="background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.2);border-radius:10px;padding:14px 16px;font-size:12px;color:var(--text-2);line-height:1.8;margin-bottom:12px;">
-                <div style="font-weight:600;color:var(--text-1);margin-bottom:8px;">📋 So erstellst du einen OpenAI API Key:</div>
+                <div style="font-weight:500;color:var(--text-1);margin-bottom:8px;">📋 So erstellst du einen OpenAI API Key:</div>
                 <ol style="margin:0;padding-left:18px;">
                     <li><a href="https://platform.openai.com" target="_blank" class="help-link">platform.openai.com</a> öffnen und einloggen (oder Konto erstellen)</li>
                     <li>Links im Menü auf <strong>„API Keys"</strong> klicken</li>
@@ -260,7 +260,7 @@
             </div>
 
             <div style="background:rgba(66,133,244,0.06);border:1px solid rgba(66,133,244,0.2);border-radius:10px;padding:14px 16px;font-size:12px;color:var(--text-2);line-height:1.8;">
-                <div style="font-weight:600;color:var(--text-1);margin-bottom:8px;">📋 So erstellst du einen Gemini API Key:</div>
+                <div style="font-weight:500;color:var(--text-1);margin-bottom:8px;">📋 So erstellst du einen Gemini API Key:</div>
                 <ol style="margin:0;padding-left:18px;">
                     <li><a href="https://aistudio.google.com/app/apikey" target="_blank" class="help-link">aistudio.google.com/app/apikey</a> öffnen</li>
                     <li>Mit Google-Konto einloggen</li>

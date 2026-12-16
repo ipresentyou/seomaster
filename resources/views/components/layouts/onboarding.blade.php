@@ -102,7 +102,7 @@
         width: 32px; height: 32px; flex-shrink: 0;
         border-radius: 50%;
         display: flex; align-items: center; justify-content: center;
-        font-size: 13px; font-weight: 600;
+        font-size: 13px; font-weight: 500;
         border: 1.5px solid var(--border);
         background: rgba(255,255,255,0.03);
         color: var(--text-3);
@@ -191,7 +191,7 @@
 
     .ob-step-badge {
         display: inline-flex; align-items: center; gap: 6px;
-        font-size: 11px; font-weight: 600;
+        font-size: 11px; font-weight: 500;
         color: var(--accent-l);
         background: rgba(124,58,237,0.1);
         border: 1px solid rgba(124,58,237,0.2);
@@ -271,7 +271,7 @@
         color: #fff;
         border: none;
         border-radius: 10px;
-        font-size: 14px; font-weight: 600;
+        font-size: 14px; font-weight: 500;
         cursor: pointer;
         transition: all 0.2s;
         box-shadow: 0 0 24px rgba(124,58,237,0.3);

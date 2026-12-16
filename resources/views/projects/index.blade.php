@@ -5,7 +5,7 @@
     {{-- Header --}}
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:28px;">
         <div>
-            <h2 style="font-size:22px; font-weight:600; color:var(--text-1); margin-bottom:4px;">🌐 Meine Projekte</h2>
+            <h2 style="font-size:22px; font-weight:500; color:var(--text-1); margin-bottom:4px;">🌐 Meine Projekte</h2>
             <p style="font-size:14px; color:var(--text-2);">Verwalte deine Shopware-Shops für die SEO-Optimierung.</p>
         </div>
         <a href="{{ route('projects.create') }}" class="btn btn-primary" style="text-decoration:none;">
@@ -33,7 +33,7 @@
                 <div style="display:flex; align-items:center; gap:10px;">
                     <div style="width:38px; height:38px; border-radius:10px; background:rgba(124,58,237,0.15); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">🌐</div>
                     <div style="min-width:0;">
-                        <div style="font-size:15px; font-weight:600; color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $project->name }}</div>
+                        <div style="font-size:15px; font-weight:500; color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $project->name }}</div>
                         <div style="font-size:12px; color:var(--text-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $project->shopware_url }}</div>
                     </div>
                     <span class="badge {{ $project->is_active ? 'badge-green' : 'badge-gray' }}" style="margin-left:auto; flex-shrink:0;">

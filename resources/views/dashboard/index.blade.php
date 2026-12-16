@@ -85,7 +85,7 @@
 }
 .project-name { 
     font-size: 18px; 
-    font-weight: 600; 
+    font-weight: 500; 
     line-height: 1.3;
     color: var(--text-1);
 }
@@ -168,7 +168,7 @@
     margin-bottom: 28px;
 }
 .usage-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
-.usage-title { font-size:15px; font-weight:600; }
+.usage-title { font-size:15px; font-weight:500; }
 .usage-hint { font-size:11px; color:var(--text-3); }
 .usage-grid { display:grid; grid-template-columns: 1fr 1fr 2fr; gap:20px; }
 .usage-num { font-size:22px; font-weight:700; letter-spacing:-0.03em; }
@@ -186,7 +186,7 @@
 <div class="welcome-banner">
     <div class="welcome-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
     <div style="flex:1;">
-        <div style="font-size:18px; font-weight:600; letter-spacing:-0.02em;">
+        <div style="font-size:18px; font-weight:500; letter-spacing:-0.02em;">
             {{ auth()->user()->created_at->gt(now()->subDay()) ? 'Willkommen' : 'Willkommen zurück' }}, {{ explode(' ', auth()->user()->name)[0] }}! 👋
         </div>
         <div style="font-size:12px; color:var(--text-2); margin-top:3px;">
@@ -298,7 +298,7 @@
 
 {{-- Projects --}}
 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
-    <div style="font-size:15px; font-weight:600;">Deine Projekte</div>
+    <div style="font-size:15px; font-weight:500;">Deine Projekte</div>
     <a href="{{ route('projects.index') }}" style="font-size:12px; color:var(--accent-light); text-decoration:none;">
         Alle anzeigen →
     </a>

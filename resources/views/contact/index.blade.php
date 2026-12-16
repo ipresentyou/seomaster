@@ -109,7 +109,7 @@
     padding: 14px 28px;
     border-radius: 8px;
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
     transition: all 0.2s;
     width: 100%;
@@ -145,7 +145,7 @@
 
 .contact-info h3 {
     font-size: 18px;
-    font-weight: 600;
+    font-weight: 500;
     margin-bottom: 12px;
     color: var(--text-1);
 }

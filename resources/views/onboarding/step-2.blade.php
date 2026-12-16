@@ -23,7 +23,7 @@
     line-height: 1.7;
     color: var(--text-2);
 ">
-    <div style="font-weight:600; color:var(--accent-l); margin-bottom:8px;">📋 Wie bekomme ich die API-Daten?</div>
+    <div style="font-weight:500; color:var(--accent-l); margin-bottom:8px;">📋 Wie bekomme ich die API-Daten?</div>
     <div>1. Shopware Admin → <em>Einstellungen → System → Integrationen</em></div>
     <div>2. Neue Integration anlegen → Berechtigungen: <em>Katalog lesen + schreiben</em></div>
     <div>3. <em>Client ID</em> und <em>Client Secret</em> kopieren</div>

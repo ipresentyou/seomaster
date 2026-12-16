@@ -11,7 +11,7 @@
         main { max-width: 620px; margin: auto; padding: clamp(20px, 5vw, 40px); background: white; border: 1px solid #dadce0; border-radius: 12px; }
         h1 { font-size: 28px; line-height: 1.25; }
         p { color: #5f6368; }
-        label, legend { display: block; font-weight: 600; margin: 20px 0 8px; }
+        label, legend { display: block; font-weight: 500; margin: 20px 0 8px; }
         fieldset { border: 0; padding: 0; margin: 0; }
         .ratings { display: flex; flex-wrap: wrap; gap: 12px; }
         .ratings label { margin: 0; padding: 10px; border: 1px solid #dadce0; border-radius: 6px; cursor: pointer; }

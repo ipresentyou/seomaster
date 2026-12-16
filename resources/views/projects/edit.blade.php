@@ -4,7 +4,7 @@
 
     <div style="margin-bottom:28px;">
         <a href="{{ route('projects.index') }}" style="font-size:13px; color:var(--text-3); text-decoration:none;">← Zurück zu Projekte</a>
-        <h2 style="font-size:22px; font-weight:600; color:var(--text-1); margin:10px 0 4px;">✏️ {{ $project->name }}</h2>
+        <h2 style="font-size:22px; font-weight:500; color:var(--text-1); margin:10px 0 4px;">✏️ {{ $project->name }}</h2>
         <p style="font-size:14px; color:var(--text-2);">Projekteinstellungen bearbeiten.</p>
     </div>
 

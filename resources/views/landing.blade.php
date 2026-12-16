@@ -207,7 +207,7 @@
         .ai-badge {
             display: inline-flex; align-items: center; gap: 4px;
             background: linear-gradient(135deg, #1a73e8, #4285f4);
-            color: #fff; font-size: 10px; font-weight: 600;
+            color: #fff; font-size: 10px; font-weight: 500;
             padding: 2px 8px; border-radius: 100px; letter-spacing: .05em;
         }
 
@@ -215,7 +215,7 @@
         section { padding: 80px 40px; }
         .section-inner { max-width: 1100px; margin: 0 auto; }
         .section-tag {
-            font-size: 12px; font-weight: 600; letter-spacing: .1em;
+            font-size: 12px; font-weight: 500; letter-spacing: .1em;
             text-transform: uppercase; color: var(--blue);
             margin-bottom: 12px;
         }
@@ -335,7 +335,7 @@
         .pricing-popular {
             position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
             background: var(--blue); color: #fff;
-            font-size: 12px; font-weight: 600; letter-spacing: .05em;
+            font-size: 12px; font-weight: 500; letter-spacing: .05em;
             padding: 4px 16px; border-radius: 100px;
             text-transform: uppercase;
         }

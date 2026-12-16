@@ -161,7 +161,7 @@
 </div>
 
 {{-- Quick-start --}}
-<div style="font-size:12px; font-weight:600; color:var(--text-3);
+<div style="font-size:12px; font-weight:500; color:var(--text-3);
             letter-spacing:0.05em; text-transform:uppercase; margin-bottom:12px;">
     Schnellstart
 </div>

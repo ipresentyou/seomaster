@@ -427,7 +427,7 @@ async function analyzePage(idx, url, silent=false) {
         const dlCls = data.metaDesc?.length > 155 ? 'warn' : 'ok';
         analysisDiv.innerHTML = `
             <div class="analysis-box">
-                <div style="font-weight:600;color:var(--accent-light);margin-bottom:8px;">🔍 Analyse</div>
+                <div style="font-weight:500;color:var(--accent-light);margin-bottom:8px;">🔍 Analyse</div>
                 <div class="analysis-item ${data.status===200?'ok':'err'}">
                     <span class="akey">HTTP Status</span><span>${data.status || '–'}</span>
                 </div>

@@ -227,7 +227,7 @@
         color: white;
         border: none;
         border-radius: 9px;
-        font-size: 14px; font-weight: 600;
+        font-size: 14px; font-weight: 500;
         cursor: pointer;
         transition: all 0.2s;
         margin-top: 8px;

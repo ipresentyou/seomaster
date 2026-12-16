@@ -89,7 +89,7 @@
 .save-badge {
     background: rgba(16,185,129,0.12);
     color: #34d399; border: 1px solid rgba(16,185,129,0.3);
-    font-size: 10px; font-weight: 600;
+    font-size: 10px; font-weight: 500;
     padding: 1px 7px; border-radius: 99px;
     margin-left: 6px;
 }
@@ -122,7 +122,7 @@
 .popular-tag {
     position: absolute; top: -1px; left: 50%; transform: translateX(-50%);
     background: linear-gradient(135deg, var(--accent), #9333ea);
-    color: white; font-size: 11px; font-weight: 600;
+    color: white; font-size: 11px; font-weight: 500;
     padding: 3px 14px;
     border-radius: 0 0 8px 8px;
     letter-spacing: 0.04em;
@@ -142,7 +142,7 @@
     letter-spacing: -0.04em; line-height: 1;
 }
 
-.price-cur  { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+.price-cur  { font-size: 20px; font-weight: 500; margin-bottom: 4px; }
 .price-per  { font-size: 12px; color: var(--text-3); margin-bottom: 5px; }
 .price-year { font-size: 11px; color: var(--text-3); display: none; }
 .price-year.show-yearly { display: block; }
@@ -161,7 +161,7 @@
 .pricing-cta {
     width: 100%; padding: 10px;
     border-radius: 10px;
-    font-size: 14px; font-weight: 600;
+    font-size: 14px; font-weight: 500;
     cursor: pointer; border: none;
     transition: all 0.2s;
 }
@@ -192,7 +192,7 @@
 }
 .invoice-table th {
     padding: 9px 14px; text-align: left;
-    font-size: 10px; font-weight: 600;
+    font-size: 10px; font-weight: 500;
     text-transform: uppercase; letter-spacing: 0.08em;
     color: var(--text-3);
     background: rgba(255,255,255,0.02);
@@ -411,11 +411,11 @@
 
 {{-- ── Hinweis KI-Generierungen & eigener Key ─────────────── --}}
 <div style="max-width:760px; margin:0 auto 32px; padding:20px 24px; border:1px solid var(--border, var(--card-border)); border-radius:12px; background:var(--card-bg); font-size:13px; color:var(--text-2); line-height:1.6;">
-    <div style="font-weight:600; color:var(--text-1); margin-bottom:6px;">Enterprise: für große Sortimente</div>
+    <div style="font-weight:500; color:var(--text-1); margin-bottom:6px;">Enterprise: für große Sortimente</div>
     <div>Kein Tageslimit, Abarbeitung von Artikellisten im Hintergrund über eine Warteschlange, Kennzeichnung optimierter Artikel per Shopware-Tag und Optimierungsprotokoll mit Export. Die Abarbeitung von Listen im Hintergrund gibt es nur im individuellen Enterprise-Paket. <a href="{{ route('contact.index') }}">Angebot anfragen</a></div>
-    <div style="font-weight:600; color:var(--text-1); margin:14px 0 6px;">Was zählt als KI-Generierung?</div>
+    <div style="font-weight:500; color:var(--text-1); margin:14px 0 6px;">Was zählt als KI-Generierung?</div>
     <div>Jede erfolgreiche KI-Anfrage zählt als eine Generierung: Meta-Daten für ein Produkt oder eine Kategorie (Meta-Title, Meta-Description und Keywords zusammen), ein Alt-Text oder ein SEO-Text. Meta-Daten und SEO-Text für ein Produkt sind also 2 Generierungen, jede Sprache zählt einzeln. Laden und Speichern in Shopware zählen nicht.</div>
-    <div style="font-weight:600; color:var(--text-1); margin:14px 0 6px;">Eigener KI-Zugang erforderlich</div>
+    <div style="font-weight:500; color:var(--text-1); margin:14px 0 6px;">Eigener KI-Zugang erforderlich</div>
     <div>SEOmaster nutzt deinen eigenen API-Key von OpenAI oder Google Gemini. Hinterlege ihn unter <a href="{{ route('credentials.index') }}">API Credentials</a>. Die KI-Kosten rechnet dein Anbieter direkt mit dir ab, sie sind nicht im Tarif enthalten. Ein ChatGPT-Abo (z.&nbsp;B. Plus oder Team) reicht nicht aus, du brauchst einen API-Zugang, z.&nbsp;B. unter platform.openai.com.</div>
 </div>
 
@@ -443,7 +443,7 @@
                 <tr>
                     <td>{{ $inv->paid_at?->format('d.m.Y') ?? '—' }}</td>
                     <td>{{ $inv->subscription->plan->name ?? '—' }}</td>
-                    <td style="font-weight:600; color:var(--text-1)">
+                    <td style="font-weight:500; color:var(--text-1)">
                         € {{ number_format($inv->amount, 2, ',', '.') }}
                     </td>
                     <td>
@@ -484,7 +484,7 @@
         <div style="display:flex; gap:10px; align-items:flex-start;">
             <span style="font-size:16px">{{ $faq[0] }}</span>
             <div>
-                <div style="font-size:13px; font-weight:600; margin-bottom:4px;">{{ $faq[1] }}</div>
+                <div style="font-size:13px; font-weight:500; margin-bottom:4px;">{{ $faq[1] }}</div>
                 <div style="font-size:12px; color:var(--text-3); line-height:1.5;">{{ $faq[2] }}</div>
             </div>
         </div>
