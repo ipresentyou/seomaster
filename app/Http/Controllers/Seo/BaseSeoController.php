@@ -166,6 +166,17 @@ abstract class BaseSeoController extends Controller
             $salesChannels = $withDomains;
         }
 
+        // Kanal mit der Shopware-Systemsprache zuerst (vorausgewählt) und darin
+        // die Systemsprache vorn: Länderkanäle wie AT/CH nutzen meist nur
+        // erbende Sprachvarianten, gepflegt wird in der Grundsprache.
+        $systemLang = '2fbb5fe2e29a4d70aa5854ce7ce3e20b'; // Shopware Defaults::LANGUAGE_SYSTEM
+        uksort($salesChannels, fn ($a, $b) => (int) isset($domains[$b][$systemLang]) <=> (int) isset($domains[$a][$systemLang]));
+        foreach ($domains as $scId => $langs) {
+            if (isset($langs[$systemLang])) {
+                $domains[$scId] = [$systemLang => $langs[$systemLang]] + $langs;
+            }
+        }
+
         // Auto-select first SC/lang if none given (for initial page load)
         $sc   = $selectedSc   ?: (string) array_key_first($salesChannels ?? []);
         $lang = $selectedLang ?: (string) array_key_first($domains[$sc] ?? []);
