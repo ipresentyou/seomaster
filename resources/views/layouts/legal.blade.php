@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title') – SEOmaster</title>
-    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500&family=DM+Serif+Display&family=Roboto:wght@300;400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500&family=DM+Serif+Display&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
     <style>
+        strong, b { font-weight: 500; }
         :root { --blue: #1a73e8; --text-1: #202124; --text-2: #3c4043; --border: #dadce0; --bg-soft: #f8f9fa; }
         body { font-family: 'Roboto', sans-serif; color: var(--text-2); line-height: 1.8; margin: 0; }
         nav { padding: 0 40px; height: 64px; display: flex; align-items: center; border-bottom: 1px solid var(--border); }

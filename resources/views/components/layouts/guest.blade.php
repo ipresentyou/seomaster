@@ -12,6 +12,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>
+        strong, b { font-weight: 500; }
     :root {
         --bg:           #f8f9fa;
         --card-bg:      #fff;

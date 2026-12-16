@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
     <style>
+        strong, b { font-weight: 500; }
         * { margin:0; padding:0; box-sizing:border-box; }
         body { font-family: 'Roboto', Arial, sans-serif; background: #fff; color: #202124; line-height: 1.7; }
 

@@ -16,6 +16,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>
+        strong, b { font-weight: 500; }
+    </style>
 </head>
 <body style="margin: 0; padding: 0; background: #f8f9fa; font-family: 'Roboto', sans-serif;">
     

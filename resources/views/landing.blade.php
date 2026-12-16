@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=DM+Serif+Display&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
     <style>
+        strong, b { font-weight: 500; }
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
         :root {
