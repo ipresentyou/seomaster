@@ -410,7 +410,7 @@ class ProductSeoController extends BaseSeoController
         return array_filter([
             'metaTitle'       => strip_tags($v['title']    ?? ''),
             'metaDescription' => strip_tags($v['metaDesc'] ?? ''),
-            'description'     => $v['seoText'] ?? '',
+            'description'     => \App\Services\AiService::cleanSeoHtml($v['seoText'] ?? ''),
         ], fn($val) => $val !== '');
     }
 }

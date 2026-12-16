@@ -239,7 +239,7 @@ class CategorySeoController extends BaseSeoController
                 'metaTitle'       => strip_tags($v['title']    ?? ''),
                 'metaDescription' => strip_tags($v['metaDesc'] ?? ''),
                 'keywords'        => strip_tags($v['keywords'] ?? ''),
-                'description'     => $v['seoText'] ?? '',
+                'description'     => \App\Services\AiService::cleanSeoHtml($v['seoText'] ?? ''),
             ], fn($val) => $val !== '');
 
             $ok = $this->shopware->saveCategory($v['categoryId'], $v['langId'], $payload);

@@ -277,6 +277,7 @@ Respond ONLY in JSON format: {\"altText\":\"...\"}";
 - Length: {$minWords}-{$maxWords} words
 - Structure: HTML with {$htmlTags}
 - Keywords: Naturally integrated
+- Output ONLY the body text. Never include <meta>, <title>, <html>, <head> or <body> tags; meta title and meta description are generated separately.
 - CRITICAL: Generate in SAME LANGUAGE as page content!";
 
         if ($targetLanguage || $customInstructions) {
@@ -303,7 +304,26 @@ Respond ONLY in JSON format: {\"altText\":\"...\"}";
             ],
         ];
 
-        return $this->call($payload, 'seo_text');
+        $result = $this->call($payload, 'seo_text');
+        if (isset($result['seoText']) && is_string($result['seoText'])) {
+            $result['seoText'] = self::cleanSeoHtml($result['seoText']);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Entfernt Dokument-/Head-Elemente aus generiertem Beschreibungs-HTML.
+     * Eigene Prompts verlangen teils Meta-Title/-Description; die KI schreibt
+     * diese dann als <meta>-Tags in den Text, die nicht in die Beschreibung gehören.
+     */
+    public static function cleanSeoHtml(string $html): string
+    {
+        $html = preg_replace('#<(script|style|title|head)\b[^>]*>.*?</\1\s*>#is', '', $html) ?? $html;
+        $html = preg_replace('#<meta\b[^>]*>#i', '', $html) ?? $html;
+        $html = preg_replace('#</?(html|body|!doctype)\b[^>]*>#i', '', $html) ?? $html;
+
+        return trim($html);
     }
 
     // ──────────────────────────────────────────────────────────
