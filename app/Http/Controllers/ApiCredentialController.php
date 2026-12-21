@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Http;
 
 class ApiCredentialController extends Controller
 {
+    /** Felder, die beim Bearbeiten nicht angezeigt werden (leer = unverändert). */
+    private const SECRET_FIELDS = ['client_secret', 'api_key', 'gsc_client_secret', 'gsc_refresh_token', 'api_token'];
+
     public function index()
     {
         $credentials = auth()->user()->apiCredentials()->get()->groupBy('provider');
@@ -42,21 +45,37 @@ class ApiCredentialController extends Controller
         }
 
         try {
-            auth()->user()->apiCredentials()->updateOrCreate(
-                ['provider' => $data['provider'], 'label' => $data['label']],
-                [
-                'provider'    => $data['provider'],
-                'label'       => $data['label'],
-                'credentials' => $data['credentials'],
-            ]);
+            $credentials = $this->cleanCredentials($data['credentials']);
+
+            // Gelöschte Zugänge bleiben per SoftDelete in der DB und blockieren
+            // sonst den Unique-Index (user_id, provider, label) → wiederherstellen.
+            $existing = ApiCredential::withTrashed()
+                ->where('user_id', auth()->id())
+                ->where('provider', $data['provider'])
+                ->where('label', $data['label'])
+                ->first();
+
+            if ($existing) {
+                if ($existing->trashed()) {
+                    $existing->restore();
+                }
+                $existing->update([
+                    'credentials'    => $credentials,
+                    'is_active'      => true,
+                    'last_tested_at' => null,
+                    'last_test_ok'   => null,
+                ]);
+            } else {
+                auth()->user()->apiCredentials()->create([
+                    'provider'    => $data['provider'],
+                    'label'       => $data['label'],
+                    'credentials' => $credentials,
+                ]);
+            }
 
             return redirect()->route('credentials.index')
                 ->with('success', '✅ API-Credentials gespeichert.');
 
-        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-            return back()
-                ->withInput()
-                ->withErrors(['label' => '⚠️ Eine API-Credential mit diesem Label und Provider existiert bereits. Bitte wähle ein anderes Label.']);
         } catch (\Exception $e) {
             \Log::error('API Credential Store Error:', ['error' => $e->getMessage()]);
             return back()
@@ -65,16 +84,78 @@ class ApiCredentialController extends Controller
         }
     }
 
+    public function edit(ApiCredential $credential)
+    {
+        $this->authorizeOwner($credential);
+
+        return view('credentials.edit', [
+            'credential' => $credential,
+            'values'     => $credential->credentials,
+        ]);
+    }
+
+    public function update(Request $request, ApiCredential $credential)
+    {
+        $this->authorizeOwner($credential);
+
+        $provider = $credential->provider;
+        $data = $request->validate([
+            'label'       => ['nullable', 'string', 'max:100'],
+            'credentials' => ['nullable', 'array'],
+        ]);
+
+        // Geheimnisse: leeres Feld = bisherigen Wert behalten
+        $merged = $credential->credentials;
+        foreach ($this->cleanCredentials($data['credentials'] ?? []) as $key => $value) {
+            if (in_array($key, self::SECRET_FIELDS, true) && ($value === null || $value === '')) {
+                continue;
+            }
+            $merged[$key] = $value;
+        }
+
+        $validationResult = $this->validateProviderCredentials($provider, $merged);
+        if ($validationResult !== true) {
+            return $validationResult;
+        }
+
+        $label = $data['label'] ?? null;
+        if ($label !== $credential->label) {
+            $conflict = ApiCredential::withTrashed()
+                ->where('user_id', $credential->user_id)
+                ->where('provider', $provider)
+                ->where('label', $label)
+                ->where('id', '!=', $credential->id)
+                ->first();
+
+            if ($conflict && ! $conflict->trashed()) {
+                return back()->withInput()
+                    ->withErrors(['label' => '⚠️ Es gibt bereits einen Zugang mit diesem Label. Bitte wähle ein anderes Label.']);
+            }
+            // Ein gelöschter Eintrag soll das Label nicht dauerhaft blockieren.
+            $conflict?->forceDelete();
+        }
+
+        $changed = $merged !== $credential->credentials;
+
+        $credential->update(array_merge(
+            ['label' => $label, 'credentials' => $merged],
+            $changed ? ['last_tested_at' => null, 'last_test_ok' => null] : []
+        ));
+
+        return redirect()->route('credentials.index')
+            ->with('success', '✅ Zugang aktualisiert.');
+    }
+
     public function destroy(ApiCredential $credential)
     {
-        
+        $this->authorizeOwner($credential);
         $credential->delete();
         return back()->with('success', '🗑️ Credentials gelöscht.');
     }
 
     public function test(ApiCredential $credential)
     {
-        
+        $this->authorizeOwner($credential);
 
         $ok = match($credential->provider) {
             'shopware'               => $this->testShopware($credential),
@@ -154,6 +235,19 @@ class ApiCredentialController extends Controller
     {
         // GSC OAuth2 – vereinfacht: prüfe ob refresh_token vorhanden
         return ! empty($cred->getCredential('refresh_token'));
+    }
+
+    // ─── Hilfsfunktionen ──────────────────────────────────────────────────────
+
+    private function authorizeOwner(ApiCredential $credential): void
+    {
+        abort_unless((int) $credential->user_id === (int) auth()->id(), 404);
+    }
+
+    /** Entfernt Leerzeichen/Zeilenumbrüche, die beim Kopieren mitkommen. */
+    private function cleanCredentials(array $creds): array
+    {
+        return array_map(fn ($v) => is_string($v) ? trim($v) : $v, $creds);
     }
 
     // ─── Validierung ──────────────────────────────────────────────────────────

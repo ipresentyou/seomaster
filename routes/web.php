@@ -74,6 +74,8 @@ Route::middleware(['auth', 'verified', 'user.active'])->group(function () {
         Route::get('/',                   [ApiCredentialController::class, 'index'])->name('index');
         Route::get('/create',             [ApiCredentialController::class, 'create'])->name('create');
         Route::post('/',                  [ApiCredentialController::class, 'store'])->name('store');
+        Route::get('/{credential}/edit',  [ApiCredentialController::class, 'edit'])->name('edit');
+        Route::put('/{credential}',       [ApiCredentialController::class, 'update'])->name('update');
         Route::delete('/{credential}',    [ApiCredentialController::class, 'destroy'])->name('destroy');
         Route::post('/{credential}/test', [ApiCredentialController::class, 'test'])->name('test');
     });

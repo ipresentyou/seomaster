@@ -187,6 +187,9 @@
                                         onclick="testCredential({{ $cred->id }})">
                                     ⚡ Test
                                 </button>
+                                <a href="{{ route('credentials.edit', $cred) }}" class="btn-test" title="Bearbeiten" style="text-decoration:none;">
+                                    ✏️
+                                </a>
                                 <form method="POST"
                                       action="{{ route('credentials.destroy', $cred) }}"
                                       onsubmit="return confirm('Credentials wirklich löschen?')"
