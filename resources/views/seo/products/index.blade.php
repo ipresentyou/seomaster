@@ -254,7 +254,10 @@
     <label class="opt-check"><input type="checkbox" id="opt-title" checked> 📝 Meta Title</label>
     <label class="opt-check"><input type="checkbox" id="opt-desc"  checked> 📄 Meta Description</label>
     <label class="opt-check"><input type="checkbox" id="opt-text"  checked> 📋 Produktbeschreibung</label>
-    <div style="margin-left:auto; font-size:11px; color:var(--text-3);">
+    <label class="opt-check" style="margin-left:auto;" title="Ohne Haken erzeugt „Alle optimieren“ nur fehlende Felder und überspringt bereits gepflegte Artikel.">
+        <input type="checkbox" id="opt-overwrite"> Vorhandene überschreiben
+    </label>
+    <div style="font-size:11px; color:var(--text-3);">
         Gilt für alle ✨-Buttons auf dieser Seite
     </div>
 </div>
@@ -525,7 +528,8 @@ async function analyzePage(idx, url) {
 }
 
 // ── Optimize (generate + open panel) ─────────────────────────
-async function optimizeProduct(idx) {
+// fieldsOverride: von „Alle optimieren“ vorgegebene Felder (nur fehlende).
+async function optimizeProduct(idx, fieldsOverride = null) {
     const p        = products[idx];
     const panel    = document.getElementById('edit-' + idx);
     panel.style.display = 'block';
@@ -539,10 +543,7 @@ async function optimizeProduct(idx) {
         products[idx]._scraped = scraped;
     }
 
-    const generate = [];
-    if (document.getElementById('opt-title').checked) generate.push('title');
-    if (document.getElementById('opt-desc').checked)  generate.push('desc');
-    if (document.getElementById('opt-text').checked)  generate.push('text');
+    const generate = fieldsOverride || selectedFields();
 
     if (!generate.length) { alert('Bitte mindestens eine Option auswählen.'); return; }
 
@@ -708,23 +709,63 @@ window.addEventListener('beforeunload', e => {
 // Tageskontingent des Tarifs erreicht → Batch-Lauf abbrechen.
 let aiLimitReached = false;
 
+function selectedFields() {
+    const f = [];
+    if (document.getElementById('opt-title').checked) f.push('title');
+    if (document.getElementById('opt-desc').checked)  f.push('desc');
+    if (document.getElementById('opt-text').checked)  f.push('text');
+    return f;
+}
+
+// Angehakte Felder, die bei diesem Artikel noch leer sind (inkl. vom Hauptartikel geerbter Werte).
+function missingFields(p, fields) {
+    const filled = {
+        title: !!(p.title || '').trim(),
+        desc:  !!(p.metaDesc || '').trim(),
+        text:  !!(p.description || '').replace(/<[^>]*>/g, '').trim(),
+    };
+    return fields.filter(f => !filled[f]);
+}
+
 async function generateAll() {
     const btn = event.target;
+    const fields = selectedFields();
+    if (!fields.length) { alert('Bitte mindestens eine Option auswählen.'); return; }
+    const overwrite = document.getElementById('opt-overwrite').checked;
+
+    // Vorab planen: welche Artikel mit welchen Feldern. Bereits gepflegte und
+    // noch ungespeicherte (schon bearbeitete) Artikel werden übersprungen.
+    const plan = [];
+    let skipped = 0;
+    products.forEach((p, i) => {
+        const f = overwrite ? fields : missingFields(p, fields);
+        if (!f.length || dirty.has(i)) { skipped++; return; }
+        plan.push([i, f]);
+    });
+
+    if (!plan.length) {
+        showToast('Nichts zu tun – alle Artikel auf dieser Seite sind bereits gepflegt oder warten auf „Alle speichern“');
+        return;
+    }
+
     btn.disabled = true;
     let done = 0;
-    const total = products.length;
-
     aiLimitReached = false;
-    for (let i = 0; i < products.length; i++) {
-        if (aiLimitReached) { done--; break; }
-        btn.textContent = `⏳ ${++done}/${total}…`;
-        await optimizeProduct(i);
+    for (const [i, f] of plan) {
+        if (aiLimitReached) break;
+        btn.textContent = `⏳ ${done + 1}/${plan.length}…`;
+        await optimizeProduct(i, f);
+        if (!aiLimitReached) done++;
         await new Promise(r => setTimeout(r, 800)); // rate limit
     }
 
     btn.disabled = false;
-    btn.textContent = aiLimitReached ? `⚠️ Tageskontingent erreicht (${done} optimiert)` : `✅ ${done} optimiert!`;
-    setTimeout(() => btn.textContent = '✨ Alle optimieren', 3000);
+    const skipInfo = skipped ? `, ${skipped} übersprungen` : '';
+    btn.textContent = aiLimitReached
+        ? `⚠️ Tageskontingent erreicht (${done} optimiert)`
+        : `✅ ${done} optimiert${skipInfo}`;
+    if (skipped && !aiLimitReached) showToast(`${skipped} Artikel übersprungen (bereits gepflegt oder noch nicht gespeichert)`);
+    setTimeout(() => btn.textContent = '✨ Alle optimieren', 4000);
 }
 
 // ── Counter / Preview helpers ─────────────────────────────────

@@ -150,6 +150,9 @@
     <label class="opt-check"><input type="checkbox" id="opt-desc"     checked> 📄 Meta Description</label>
     <label class="opt-check"><input type="checkbox" id="opt-keywords" checked> 🔑 Keywords</label>
     <label class="opt-check"><input type="checkbox" id="opt-text"     checked> 📋 SEO-Text</label>
+    <label class="opt-check" style="margin-left:auto;" title="Ohne Haken erzeugt „Alle optimieren“ nur fehlende Felder und überspringt bereits gepflegte Kategorien.">
+        <input type="checkbox" id="opt-overwrite"> Vorhandene überschreiben
+    </label>
 </div>
 
 @php
@@ -344,7 +347,10 @@ function toggleEdit(idx) {
     renderEditPanel(idx, categories[idx]);
 }
 
-function renderEditPanel(idx, c, aiData=null, analysed=false) {
+// fields: welche Felder im Panel erscheinen (beim Optimieren nur die ausgewählten).
+function renderEditPanel(idx, c, aiData=null, analysed=false, fields=['title','desc','keywords','text']) {
+    const show = f => fields.includes(f);
+    if (aiData) pending.add(idx); else pending.delete(idx);
     const titleVal    = aiData?.title    ?? c.title    ?? '';
     const descVal     = aiData?.metaDesc ?? c.metaDesc ?? '';
     const kwVal       = aiData?.keywords ?? c.keywords ?? '';
@@ -357,7 +363,7 @@ function renderEditPanel(idx, c, aiData=null, analysed=false) {
         ${aiData   ? '<div class="ai-note">✨ Von KI generiert – bitte prüfen</div>' : ''}
         ${analysed ? '<div class="ai-note" style="background:rgba(14,165,233,0.08);border-color:rgba(14,165,233,0.25);color:#38bdf8;">🔍 Basierend auf Seitenanalyse optimiert</div>' : ''}
 
-        <div class="ep-field">
+        ${show('title') ? `<div class="ep-field">
             <div class="ep-label">
                 <span>Meta Title</span>
                 <span id="tc-${idx}" class="char-hint ${tl>60?'over':tl>50?'good':''}">${tl}/60</span>
@@ -366,9 +372,9 @@ function renderEditPanel(idx, c, aiData=null, analysed=false) {
                    oninput="updateCounter(${idx},'title',60)">
             <div class="char-bar"><div class="char-bar-fill" id="tb-${idx}"
                  style="width:${Math.min(tl/60*100,100)}%;background:${tl>60?'var(--danger)':tl>50?'var(--success)':'var(--warning)'}"></div></div>
-        </div>
+        </div>` : ''}
 
-        <div class="ep-field">
+        ${show('desc') ? `<div class="ep-field">
             <div class="ep-label">
                 <span>Meta Description</span>
                 <span id="dc-${idx}" class="char-hint ${dl>155?'over':dl>130?'good':''}">${dl}/155</span>
@@ -377,16 +383,16 @@ function renderEditPanel(idx, c, aiData=null, analysed=false) {
                       oninput="updateCounter(${idx},'desc',155)">${esc(descVal)}</textarea>
             <div class="char-bar"><div class="char-bar-fill" id="db-${idx}"
                  style="width:${Math.min(dl/155*100,100)}%;background:${dl>155?'var(--danger)':dl>130?'var(--success)':'var(--warning)'}"></div></div>
-        </div>
+        </div>` : ''}
 
-        <div class="ep-field">
+        ${show('keywords') ? `<div class="ep-field">
             <div class="ep-label"><span>Keywords <span style="color:var(--text-3)">(kommagetrennt)</span></span></div>
             <input type="text" class="ep-input" id="keywords-${idx}" value="${esc(kwVal)}"
                    placeholder="keyword1, keyword2, keyword3">
             <div style="font-size:11px;color:var(--text-3);margin-top:3px;">5–10 relevante Keywords für diese Kategorie</div>
-        </div>
+        </div>` : ''}
 
-        <div class="ep-field">
+        ${show('text') ? `<div class="ep-field">
             <div class="ep-label">
                 <span>SEO-Text <span style="color:var(--text-3)">(description)</span></span>
                 <span id="sc-${idx}" class="char-hint ${seoTxt>=300&&seoTxt<=600?'good':'warn'}">~${seoTxt} Zeichen</span>
@@ -394,7 +400,7 @@ function renderEditPanel(idx, c, aiData=null, analysed=false) {
             <textarea class="ep-textarea" id="seotext-${idx}" rows="8"
                       oninput="updateSeoPreview(${idx})">${esc(seoVal)}</textarea>
             ${seoVal ? `<div class="seo-preview-box" id="preview-${idx}">${seoVal}</div>` : ''}
-        </div>
+        </div>` : ''}
 
         <div style="display:flex;gap:8px;margin-top:4px;">
             <button class="btn btn-primary" onclick="saveCategory(${idx},'${categories[idx].id}')" style="flex:1;padding:8px;">
@@ -447,7 +453,8 @@ async function analyzePage(idx, url, silent=false) {
     return data;
 }
 
-async function optimizeCategory(idx) {
+// fieldsOverride: von „Alle optimieren“ vorgegebene Felder (nur fehlende).
+async function optimizeCategory(idx, fieldsOverride = null) {
     const c     = categories[idx];
     const panel = document.getElementById('edit-' + idx);
     panel.style.display = 'block';
@@ -458,11 +465,7 @@ async function optimizeCategory(idx) {
         scraped = await analyzePage(idx, c.url, true);
     }
 
-    const generate = [];
-    if (document.getElementById('opt-title').checked)    generate.push('title');
-    if (document.getElementById('opt-desc').checked)     generate.push('desc');
-    if (document.getElementById('opt-keywords').checked) generate.push('keywords');
-    if (document.getElementById('opt-text').checked)     generate.push('text');
+    const generate = fieldsOverride || selectedFields();
     if (!generate.length) { alert('Bitte mindestens eine Option wählen.'); return; }
 
     const body = {
@@ -481,29 +484,47 @@ async function optimizeCategory(idx) {
         const data = await res.json();
         if (data.limitReached) aiLimitReached = true;
         if (!data.success) { panel.innerHTML=`<div class="edit-panel" style="color:var(--danger)">❌ ${esc(data.error)}</div>`; return; }
-        renderEditPanel(idx, c, data, !!scraped?.content);
+        renderEditPanel(idx, c, data, !!scraped?.content, generate);
     } catch(e) {
         panel.innerHTML = `<div class="edit-panel" style="color:var(--danger)">❌ ${esc(e.message)}</div>`;
     }
 }
 
+// Nur Felder, die im Panel stehen UND sich gegenüber Shopware geändert haben.
+function readPanel(idx) {
+    const c = categories[idx];
+    const item = {};
+    const fields = [['title','title-',c.title], ['metaDesc','desc-',c.metaDesc], ['keywords','keywords-',c.keywords], ['seoText','seotext-',c.description]];
+    for (const [key, prefix, original] of fields) {
+        const el = document.getElementById(prefix + idx);
+        if (el && el.value !== (original || '').replace(/\r\n?/g, '\n')) item[key] = el.value;
+    }
+    return item;
+}
+
 async function saveCategory(idx, categoryId) {
-    const title    = document.getElementById('title-'    + idx)?.value || '';
-    const metaDesc = document.getElementById('desc-'     + idx)?.value || '';
-    const keywords = document.getElementById('keywords-' + idx)?.value || '';
-    const seoText  = document.getElementById('seotext-'  + idx)?.value || '';
+    const item = readPanel(idx);
+    const done = () => {
+        const c = categories[idx];
+        if ('title'    in item) c.title       = item.title;
+        if ('metaDesc' in item) c.metaDesc    = item.metaDesc;
+        if ('keywords' in item) c.keywords    = item.keywords;
+        if ('seoText'  in item) c.description = item.seoText;
+        document.getElementById('row-' + idx).querySelector('.result-title-link').textContent = c.title || c.name;
+        document.getElementById('row-' + idx).querySelector('.result-desc').textContent = c.metaDesc || '';
+        document.getElementById('edit-' + idx).style.display = 'none';
+        pending.delete(idx);
+    };
+    if (!Object.keys(item).length) { done(); showToast('Keine Änderungen zu speichern'); return; }
 
     const res  = await fetch(ROUTES.save, {
         method:'POST', headers:{'Content-Type':'application/json','X-CSRF-TOKEN':csrf()},
-        body: JSON.stringify({ categoryId, langId:LANG_ID, title, metaDesc, keywords, seoText }),
+        body: JSON.stringify({ ...item, categoryId, langId:LANG_ID }),
     });
     const data = await res.json();
 
     if (data.success) {
-        categories[idx] = { ...categories[idx], title, metaDesc, keywords, description:seoText };
-        document.getElementById('row-' + idx).querySelector('.result-title-link').textContent = title || categories[idx].name;
-        document.getElementById('row-' + idx).querySelector('.result-desc').textContent = metaDesc || '';
-        document.getElementById('edit-' + idx).style.display = 'none';
+        done();
         showToast('✅ Gespeichert in Shopware!');
     } else {
         alert('❌ ' + (data.error || 'Unbekannter Fehler'));
@@ -523,18 +544,66 @@ async function analyzeAll() {
 // Tageskontingent des Tarifs erreicht → Batch-Lauf abbrechen.
 let aiLimitReached = false;
 
+// Kategorien mit generierten, noch nicht gespeicherten Texten.
+const pending = new Set();
+
+function selectedFields() {
+    const f = [];
+    if (document.getElementById('opt-title').checked)    f.push('title');
+    if (document.getElementById('opt-desc').checked)     f.push('desc');
+    if (document.getElementById('opt-keywords').checked) f.push('keywords');
+    if (document.getElementById('opt-text').checked)     f.push('text');
+    return f;
+}
+
+// Angehakte Felder, die bei dieser Kategorie noch leer sind.
+function missingFields(c, fields) {
+    const filled = {
+        title:    !!(c.title || '').trim(),
+        desc:     !!(c.metaDesc || '').trim(),
+        keywords: !!(c.keywords || '').trim(),
+        text:     !!(c.description || '').replace(/<[^>]*>/g, '').trim(),
+    };
+    return fields.filter(f => !filled[f]);
+}
+
 async function generateAll() {
-    const btn=event.target; btn.disabled=true;
-    let done=0;
-    aiLimitReached = false;
-    for (let i=0;i<categories.length;i++) {
-        if (aiLimitReached) { done--; break; }
-        btn.textContent=`⏳ ${++done}/${categories.length}…`;
-        await optimizeCategory(i);
-        await new Promise(r=>setTimeout(r,800));
+    const btn = event.target;
+    const fields = selectedFields();
+    if (!fields.length) { alert('Bitte mindestens eine Option wählen.'); return; }
+    const overwrite = document.getElementById('opt-overwrite').checked;
+
+    const plan = [];
+    let skipped = 0;
+    categories.forEach((c, i) => {
+        const f = overwrite ? fields : missingFields(c, fields);
+        if (!f.length || pending.has(i)) { skipped++; return; }
+        plan.push([i, f]);
+    });
+
+    if (!plan.length) {
+        showToast('Nichts zu tun – alle Kategorien auf dieser Seite sind bereits gepflegt oder warten aufs Speichern');
+        return;
     }
-    btn.disabled=false; btn.textContent = aiLimitReached ? `⚠️ Tageskontingent erreicht (${done} optimiert)` : `✅ ${done} optimiert!`;
-    setTimeout(()=>btn.textContent='✨ Alle optimieren',3000);
+
+    btn.disabled = true;
+    let done = 0;
+    aiLimitReached = false;
+    for (const [i, f] of plan) {
+        if (aiLimitReached) break;
+        btn.textContent = `⏳ ${done + 1}/${plan.length}…`;
+        await optimizeCategory(i, f);
+        if (!aiLimitReached) done++;
+        await new Promise(r => setTimeout(r, 800));
+    }
+
+    btn.disabled = false;
+    const skipInfo = skipped ? `, ${skipped} übersprungen` : '';
+    btn.textContent = aiLimitReached
+        ? `⚠️ Tageskontingent erreicht (${done} optimiert)`
+        : `✅ ${done} optimiert${skipInfo}`;
+    if (skipped && !aiLimitReached) showToast(`${skipped} Kategorien übersprungen (bereits gepflegt oder noch nicht gespeichert)`);
+    setTimeout(() => btn.textContent = '✨ Alle optimieren', 4000);
 }
 
 function updateCounter(idx, type, max) {
