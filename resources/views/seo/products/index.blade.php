@@ -11,32 +11,23 @@
 }
 .seo-select {
     height: 36px; padding: 0 10px;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
     border-radius: 8px; color: var(--text-1);
     font-size: 13px; font-family: inherit; outline: none;
 }
 .seo-select:focus { border-color: var(--accent); }
 .seo-input {
     height: 36px; padding: 0 10px;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
     border-radius: 8px; color: var(--text-1);
     font-size: 13px; font-family: inherit; outline: none;
     width: 200px;
 }
 .seo-input:focus { border-color: var(--accent); }
-.toolbar-right { margin-left: auto; display: flex; gap: 8px; }
 
 /* ── Opt Checkboxes ───────────────────────────────────── */
-.opt-group {
-    display: flex; align-items: center; gap: 16px;
-    padding: 10px 14px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px; margin-bottom: 20px;
-    font-size: 12px; color: var(--text-2); flex-wrap: wrap;
-}
 .opt-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .opt-check input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
 
@@ -126,18 +117,8 @@
 }
 
 /* Stats bar */
-.stats-bar {
-    display: flex; gap: 16px; padding: 10px 14px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px; font-size: 12px; color: var(--text-2);
-    margin-bottom: 22px; flex-wrap: wrap;
-}
-.stats-bar strong { color: var(--text-1); }
 
 /* Artikelnummern-Liste */
-.numbers-box { margin-bottom: 20px; }
-.numbers-box summary { font-size: 12px; color: var(--text-3); cursor: pointer; padding: 6px 0; }
 .numbers-active {
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
     padding: 10px 14px; margin-bottom: 20px; border-radius: 8px; font-size: 12px;
@@ -156,6 +137,7 @@
 .save-all-bar.visible { display: flex; }
 .edit-panel.save-failed { border-color: var(--danger); }
 </style>
+@include('seo.partials.sidebar-styles')
 @endpush
 
 <div class="page-header">
@@ -206,63 +188,9 @@
             @endforeach
         </select>
         <button type="submit" class="btn btn-primary" style="padding:7px 14px;font-size:13px;">Laden</button>
-        <div class="toolbar-right">
-            @include('seo.partials.batch-trial-hint')
-            @if(auth()->user()->canUseBatch())
-            <button type="button" class="btn btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="generateAll()">
-                ✨ Alle optimieren
-            </button>
-            @else
-                @include('seo.partials.batch-locked', ['label' => 'Alle optimieren'])
-            @endif
-        </div>
     </div>
 </form>
 
-{{-- ── Artikelnummern-Liste ─────────────────────────────────── --}}
-@if($numbersMode)
-<div class="numbers-active">
-    <span>📋 Artikelnummern-Liste aktiv: <strong>{{ count($numbers) }}</strong> Nummern</span>
-    @if($missingNumbers)
-        <span style="color:var(--warning)" title="{{ implode(', ', $missingNumbers) }}">
-            ⚠️ {{ count($missingNumbers) }} nicht gefunden oder inaktiv:
-            {{ implode(', ', array_slice($missingNumbers, 0, 10)) }}{{ count($missingNumbers) > 10 ? ' …' : '' }}
-        </span>
-    @endif
-    <a href="{{ route('seo.products', array_filter(['project' => $project, 'sc' => $selectedSc, 'lang' => $selectedLang])) }}" style="margin-left:auto;">✕ Liste entfernen</a>
-</div>
-@endif
-<details class="numbers-box" {{ $errors->has('numbers_text') ? 'open' : '' }}>
-    <summary>📋 Produkte über Artikelnummern-Liste laden</summary>
-    <form method="POST" action="{{ route('seo.products.numbers', $project) }}" style="margin-top:8px;">
-        @csrf
-        <input type="hidden" name="sc" value="{{ $selectedSc }}">
-        <input type="hidden" name="lang" value="{{ $selectedLang }}">
-        <textarea name="numbers_text" rows="6" class="form-input" style="font-size:12px;resize:vertical;"
-                  placeholder="Artikelnummern einfügen – eine pro Zeile oder durch Komma/Semikolon getrennt (max. 500)">{{ old('numbers_text', $numbersMode ? implode("\n", $numbers) : '') }}</textarea>
-        @error('numbers_text')<div style="color:var(--danger);font-size:12px;margin-top:4px;">{{ $message }}</div>@enderror
-        <div style="display:flex;gap:8px;margin-top:6px;align-items:center;">
-            <button type="submit" class="btn btn-primary" style="padding:6px 14px;font-size:12px;">Produkte laden</button>
-            <span style="font-size:11px;color:var(--text-3);">Tipp: Spalte direkt aus Excel kopieren und einfügen.</span>
-        </div>
-    </form>
-</details>
-
-{{-- ── Optimization Scope ───────────────────────────────────── --}}
-<div class="opt-group">
-    <span style="color:var(--text-3);">Optimiere:</span>
-    <label class="opt-check"><input type="checkbox" id="opt-title" checked> 📝 Meta Title</label>
-    <label class="opt-check"><input type="checkbox" id="opt-desc"  checked> 📄 Meta Description</label>
-    <label class="opt-check"><input type="checkbox" id="opt-text"  checked> 📋 Produktbeschreibung</label>
-    <label class="opt-check" style="margin-left:auto;" title="Ohne Haken erzeugt „Alle optimieren“ nur fehlende Felder und überspringt bereits gepflegte Artikel.">
-        <input type="checkbox" id="opt-overwrite"> Vorhandene überschreiben
-    </label>
-    <div style="font-size:11px; color:var(--text-3);">
-        Gilt für alle ✨-Buttons auf dieser Seite
-    </div>
-</div>
-
-{{-- AI Instructions textarea --}}
 @php
     $shopLabel = $project->name ?? 'diesem Shop';
     $defaultPromptDe = 'Du bist ein SEO-Experte für Shopware-Shops. Erstelle für das Produkt "' . $shopLabel . '" optimierte SEO-Texte.
@@ -289,16 +217,23 @@ Please consider:
 Focus on conversion and high click-through rates in search engines.';
     $defaultPrompt = $isGerman ? $defaultPromptDe : $defaultPromptEn;
 @endphp
-<details style="margin-bottom:20px;" open>
-    <summary style="font-size:12px;color:var(--text-3);cursor:pointer;padding:6px 0;">⚙️ KI-Anweisungen anpassen ({{ $isGerman ? 'Deutsch' : 'Englisch' }})</summary>
-    <textarea id="customPrompt" rows="8" class="form-input" style="margin-top:8px;font-size:12px;resize:vertical;"
-              placeholder="Passe die KI-Anweisungen an deine Brand-Anforderungen an…">{{ $customPrompt ?? $defaultPrompt }}</textarea>
-    <div style="display:flex;gap:8px;margin-top:6px;align-items:center;">
-        <button onclick="savePrompt()" class="ep-btn ep-btn-primary" style="font-size:12px;padding:4px 12px;">💾 Prompt speichern</button>
-        <button onclick="resetPrompt()" class="ep-btn ep-btn-secondary" style="font-size:12px;padding:4px 12px;">🔄 Zurücksetzen</button>
-        <span id="prompt-status" style="font-size:11px;color:var(--text-3);"></span>
-    </div>
-</details>
+
+<div class="seo-layout">
+<div class="seo-main">
+
+{{-- ── Artikelnummern-Liste ─────────────────────────────────── --}}
+@if($numbersMode)
+<div class="numbers-active">
+    <span>📋 Artikelnummern-Liste aktiv: <strong>{{ count($numbers) }}</strong> Nummern</span>
+    @if($missingNumbers)
+        <span style="color:var(--warning)" title="{{ implode(', ', $missingNumbers) }}">
+            ⚠️ {{ count($missingNumbers) }} nicht gefunden oder inaktiv:
+            {{ implode(', ', array_slice($missingNumbers, 0, 10)) }}{{ count($missingNumbers) > 10 ? ' …' : '' }}
+        </span>
+    @endif
+    <a href="{{ route('seo.products', array_filter(['project' => $project, 'sc' => $selectedSc, 'lang' => $selectedLang])) }}" style="margin-left:auto;">✕ Liste entfernen</a>
+</div>
+@endif
 
 @isset($connectionError)
 <div style="text-align:center;padding:60px;color:var(--text-3);">
@@ -312,23 +247,6 @@ Focus on conversion and high click-through rates in search engines.';
     </div>
 </div>
 @else
-{{-- Stats --}}
-@if($rows)
-<div class="stats-bar">
-    <span>Auf dieser Seite: <strong>{{ count($rows) }}</strong> von {{ number_format($total ?? count($rows), 0, ',', '.') }}</span>
-    <span>Mit Meta Title: <strong>{{ count(array_filter($rows, fn($r) => !empty($r['title']))) }}</strong></span>
-    <span>Mit Beschreibung: <strong>{{ count(array_filter($rows, fn($r) => !empty($r['description']))) }}</strong></span>
-    <span>Sprache: <strong>{{ $languages[$selectedLang] ?? $selectedLang }}</strong></span>
-    @if($rows && count($rows[0]['langStatus'] ?? []) > 1)
-        @foreach($rows[0]['langStatus'] as $ls)
-            @if(!$ls['isCurrent'])
-                @php $missing = count(array_filter($rows, fn($r) => !($r['langStatus'][$ls['langId']]['hasTitle'] && $r['langStatus'][$ls['langId']]['hasDesc']))); @endphp
-                <span>{{ $ls['name'] }} fehlt noch: <strong style="{{ $missing ? 'color:var(--warning)' : '' }}">{{ $missing }}</strong></span>
-            @endif
-        @endforeach
-    @endif
-</div>
-@endif
 
 {{-- ── Results ──────────────────────────────────────────────── --}}
 @forelse($rows as $idx => $prod)
@@ -403,6 +321,88 @@ Focus on conversion and high click-through rates in search engines.';
 
 @include('seo.partials.pagination')
 @endisset
+</div>{{-- /.seo-main --}}
+
+    <aside class="seo-sidebar">
+        <div class="side-card">
+            <div class="side-title">✨ KI-Optimierung</div>
+            <div class="side-options">
+                <label class="opt-check"><input type="checkbox" id="opt-title" checked> Meta Title</label>
+                <label class="opt-check"><input type="checkbox" id="opt-desc"  checked> Meta Description</label>
+                <label class="opt-check"><input type="checkbox" id="opt-text"  checked> Produktbeschreibung</label>
+            </div>
+            <div class="side-hint">Gilt für alle ✨-Buttons auf dieser Seite.</div>
+            <div class="side-divider"></div>
+            <div class="side-options">
+                <label class="opt-check"><input type="checkbox" id="opt-overwrite"> Vorhandene überschreiben</label>
+            </div>
+            <div class="side-hint">Ohne Haken erzeugt „Alle optimieren“ nur fehlende Felder und überspringt bereits gepflegte Artikel.</div>
+            <div class="side-actions">
+                @if(auth()->user()->canUseBatch())
+                <button type="button" class="btn btn-primary" onclick="generateAll()">✨ Alle optimieren</button>
+                @else
+                    @include('seo.partials.batch-locked', ['label' => 'Alle optimieren'])
+                @endif
+                @include('seo.partials.batch-trial-hint')
+            </div>
+        </div>
+
+        @if(!isset($connectionError) && $rows)
+        <div class="side-card">
+            <div class="side-title">📊 Übersicht</div>
+            <div class="side-stats">
+                <div><span>Auf dieser Seite</span><strong>{{ count($rows) }} von {{ number_format($total ?? count($rows), 0, ',', '.') }}</strong></div>
+                @php
+                    $noTitle = count(array_filter($rows, fn($r) => empty($r['title'])));
+                    $noMeta  = count(array_filter($rows, fn($r) => empty($r['metaDesc'])));
+                    $noText  = count(array_filter($rows, fn($r) => empty($r['description'])));
+                @endphp
+                <div><span>Ohne Meta Title</span><strong class="{{ $noTitle ? 'warn' : '' }}">{{ $noTitle }}</strong></div>
+                <div><span>Ohne Meta Description</span><strong class="{{ $noMeta ? 'warn' : '' }}">{{ $noMeta }}</strong></div>
+                <div><span>Ohne Beschreibung</span><strong class="{{ $noText ? 'warn' : '' }}">{{ $noText }}</strong></div>
+                <div><span>Sprache</span><strong>{{ $languages[$selectedLang] ?? $selectedLang }}</strong></div>
+                @if(count($rows[0]['langStatus'] ?? []) > 1)
+                    @foreach($rows[0]['langStatus'] as $ls)
+                        @if(!$ls['isCurrent'])
+                            @php $missing = count(array_filter($rows, fn($r) => !($r['langStatus'][$ls['langId']]['hasTitle'] && $r['langStatus'][$ls['langId']]['hasDesc']))); @endphp
+                            <div><span>{{ $ls['name'] }} fehlt noch</span><strong class="{{ $missing ? 'warn' : '' }}">{{ $missing }}</strong></div>
+                        @endif
+                    @endforeach
+                @endif
+            </div>
+        </div>
+        @endif
+
+        <details class="side-card">
+            <summary><span class="side-title">⚙️ KI-Anweisungen ({{ $isGerman ? 'Deutsch' : 'Englisch' }})</span></summary>
+            <div class="side-preview">{{ \Illuminate\Support\Str::limit(strtok($customPrompt ?? $defaultPrompt, "\n"), 60) }}</div>
+            <textarea id="customPrompt" rows="12" class="form-input" style="font-size:12px;resize:vertical;"
+                      placeholder="Passe die KI-Anweisungen an deine Brand-Anforderungen an…">{{ $customPrompt ?? $defaultPrompt }}</textarea>
+            <div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap;">
+                <button onclick="savePrompt()" class="ep-btn ep-btn-primary" style="font-size:12px;padding:4px 10px;">💾 Speichern</button>
+                <button onclick="resetPrompt()" class="ep-btn ep-btn-secondary" style="font-size:12px;padding:4px 10px;">🔄 Zurücksetzen</button>
+                <span id="prompt-status" style="font-size:11px;color:var(--text-3);"></span>
+            </div>
+        </details>
+
+        <details class="side-card" {{ $errors->has('numbers_text') ? 'open' : '' }}>
+            <summary><span class="side-title">📋 Artikelnummern-Liste</span></summary>
+            <div class="side-preview">Produkte gezielt über Artikelnummern laden</div>
+            <form method="POST" action="{{ route('seo.products.numbers', $project) }}" style="margin-top:8px;">
+                @csrf
+                <input type="hidden" name="sc" value="{{ $selectedSc }}">
+                <input type="hidden" name="lang" value="{{ $selectedLang }}">
+                <textarea name="numbers_text" rows="6" class="form-input" style="font-size:12px;resize:vertical;"
+                          placeholder="Artikelnummern einfügen – eine pro Zeile oder durch Komma/Semikolon getrennt (max. 500)">{{ old('numbers_text', $numbersMode ? implode("\n", $numbers) : '') }}</textarea>
+                @error('numbers_text')<div style="color:var(--danger);font-size:12px;margin-top:4px;">{{ $message }}</div>@enderror
+                <div style="display:flex;gap:8px;margin-top:6px;align-items:center;">
+                    <button type="submit" class="btn btn-primary" style="padding:6px 14px;font-size:12px;">Produkte laden</button>
+                    <span style="font-size:11px;color:var(--text-3);">Tipp: Spalte direkt aus Excel kopieren und einfügen.</span>
+                </div>
+            </form>
+        </details>
+    </aside>
+</div>{{-- /.seo-layout --}}
 
 @if(auth()->user()->canUseBatch())
 <div class="save-all-bar" id="saveAllBar">

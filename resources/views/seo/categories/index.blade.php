@@ -7,19 +7,13 @@
     border-bottom:1px solid rgba(255,255,255,0.05);flex-wrap:wrap;
 }
 .seo-select,.seo-input {
-    height:36px;padding:0 10px;background:rgba(255,255,255,0.04);
-    border:1px solid rgba(255,255,255,0.1);border-radius:8px;
+    height:36px;padding:0 10px;background:var(--card-bg);
+    border:1px solid var(--card-border);border-radius:8px;
     color:var(--text-1);font-size:13px;font-family:inherit;outline:none;
 }
 .seo-input { width:80px; }
 .seo-select:focus,.seo-input:focus { border-color:var(--accent); }
-.toolbar-right { margin-left:auto;display:flex;gap:8px; }
 
-.opt-group {
-    display:flex;align-items:center;gap:16px;padding:10px 14px;
-    background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);
-    border-radius:8px;margin-bottom:20px;font-size:12px;color:var(--text-2);flex-wrap:wrap;
-}
 .opt-check { display:flex;align-items:center;gap:6px;cursor:pointer; }
 .opt-check input { width:15px;height:15px;accent-color:var(--accent);cursor:pointer; }
 
@@ -81,13 +75,8 @@
 .seo-preview-box p { margin:6px 0; }
 .seo-preview-box ul { margin:6px 0 6px 18px; }
 
-.stats-bar {
-    display:flex;gap:16px;padding:10px 14px;background:rgba(255,255,255,0.02);
-    border:1px solid rgba(255,255,255,0.06);border-radius:8px;font-size:12px;
-    color:var(--text-2);margin-bottom:22px;flex-wrap:wrap;
-}
-.stats-bar strong { color:var(--text-1); }
 </style>
+@include('seo.partials.sidebar-styles')
 @endpush
 
 <div class="page-header">
@@ -127,33 +116,8 @@
             @endforeach
         </select>
         <button type="submit" class="btn btn-primary" style="padding:7px 14px;font-size:13px;">Laden</button>
-        <div class="toolbar-right">
-            <button type="button" class="btn btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="analyzeAll()">
-                🔍 Alle analysieren
-            </button>
-            @include('seo.partials.batch-trial-hint')
-            @if(auth()->user()->canUseBatch())
-            <button type="button" class="btn btn-secondary" style="padding:7px 14px;font-size:13px;" onclick="generateAll()">
-                ✨ Alle optimieren
-            </button>
-            @else
-                @include('seo.partials.batch-locked', ['label' => 'Alle optimieren'])
-            @endif
-        </div>
     </div>
 </form>
-
-{{-- Optimization Scope --}}
-<div class="opt-group">
-    <span style="color:var(--text-3)">Optimiere:</span>
-    <label class="opt-check"><input type="checkbox" id="opt-title"    checked> 📝 Meta Title</label>
-    <label class="opt-check"><input type="checkbox" id="opt-desc"     checked> 📄 Meta Description</label>
-    <label class="opt-check"><input type="checkbox" id="opt-keywords" checked> 🔑 Keywords</label>
-    <label class="opt-check"><input type="checkbox" id="opt-text"     checked> 📋 SEO-Text</label>
-    <label class="opt-check" style="margin-left:auto;" title="Ohne Haken erzeugt „Alle optimieren“ nur fehlende Felder und überspringt bereits gepflegte Kategorien.">
-        <input type="checkbox" id="opt-overwrite"> Vorhandene überschreiben
-    </label>
-</div>
 
 @php
     $shopLabel = $project->name ?? 'diesem Shop';
@@ -181,19 +145,9 @@ Please consider:
 Focus on strong search visibility and high click-through rates.';
     $defaultPrompt = $isGerman ? $defaultPromptDe : $defaultPromptEn;
 @endphp
-<details style="margin-bottom:20px;" open>
-    <summary style="font-size:12px;color:var(--text-3);cursor:pointer;padding:6px 0;">⚙️ KI-Anweisungen anpassen ({{ $isGerman ? 'Deutsch' : 'Englisch' }})</summary>
-    <textarea id="customPrompt" rows="8" class="form-input" style="margin-top:8px;font-size:12px;resize:vertical;"
->{{ $customPrompt ?? $defaultPrompt }}</textarea>
-    <div style="display:flex;gap:8px;margin-top:6px;align-items:center;">
-        <button onclick="savePrompt()" class="ep-btn ep-btn-primary" style="font-size:12px;padding:4px 12px;">💾 Prompt speichern</button>
-        <button onclick="resetPrompt()" class="ep-btn ep-btn-secondary" style="font-size:12px;padding:4px 12px;">🔄 Zurücksetzen</button>
-        <span id="prompt-status" style="font-size:11px;color:var(--text-3);"></span>
-    </div>
-    <div style="font-size:11px;color:var(--text-3);margin-top:4px;">
-        Domain: <strong>{{ $storefrontDomain ?? '' }}</strong> · Sprache: <strong>{{ $languages[$selectedLang] ?? '' }}</strong>
-    </div>
-</details>
+
+<div class="seo-layout">
+<div class="seo-main">
 
 @isset($connectionError)
 <div style="text-align:center;padding:60px;color:var(--text-3);">
@@ -207,23 +161,6 @@ Focus on strong search visibility and high click-through rates.';
     </div>
 </div>
 @else
-@if($rows)
-<div class="stats-bar">
-    <span>Auf dieser Seite: <strong>{{ count($rows) }}</strong> von {{ number_format($total ?? count($rows), 0, ',', '.') }}</span>
-    <span>Mit Meta Title: <strong>{{ count(array_filter($rows, fn($r)=>!empty($r['title']))) }}</strong></span>
-    <span>Mit Keywords: <strong>{{ count(array_filter($rows, fn($r)=>!empty($r['keywords']))) }}</strong></span>
-    <span>Mit SEO-Text: <strong>{{ count(array_filter($rows, fn($r)=>!empty($r['description']))) }}</strong></span>
-    <span>Sprache: <strong>{{ $languages[$selectedLang] ?? $selectedLang }}</strong></span>
-    @if($rows && count($rows[0]['langStatus'] ?? []) > 1)
-        @foreach($rows[0]['langStatus'] as $ls)
-            @if(!$ls['isCurrent'])
-                @php $missing = count(array_filter($rows, fn($r) => !($r['langStatus'][$ls['langId']]['hasTitle'] && $r['langStatus'][$ls['langId']]['hasDesc']))); @endphp
-                <span>{{ $ls['name'] }} fehlt noch: <strong style="{{ $missing ? 'color:var(--warning)' : '' }}">{{ $missing }}</strong></span>
-            @endif
-        @endforeach
-    @endif
-</div>
-@endif
 
 {{-- Results --}}
 @forelse($rows as $idx => $cat)
@@ -305,6 +242,77 @@ Focus on strong search visibility and high click-through rates.';
 
 @include('seo.partials.pagination')
 @endisset
+</div>{{-- /.seo-main --}}
+
+    <aside class="seo-sidebar">
+        <div class="side-card">
+            <div class="side-title">✨ KI-Optimierung</div>
+            <div class="side-options">
+                <label class="opt-check"><input type="checkbox" id="opt-title"    checked> Meta Title</label>
+                <label class="opt-check"><input type="checkbox" id="opt-desc"     checked> Meta Description</label>
+                <label class="opt-check"><input type="checkbox" id="opt-keywords" checked> Keywords</label>
+                <label class="opt-check"><input type="checkbox" id="opt-text"     checked> SEO-Text</label>
+            </div>
+            <div class="side-hint">Gilt für alle ✨-Buttons auf dieser Seite.</div>
+            <div class="side-divider"></div>
+            <div class="side-options">
+                <label class="opt-check"><input type="checkbox" id="opt-overwrite"> Vorhandene überschreiben</label>
+            </div>
+            <div class="side-hint">Ohne Haken erzeugt „Alle optimieren“ nur fehlende Felder und überspringt bereits gepflegte Kategorien.</div>
+            <div class="side-actions">
+                @if(auth()->user()->canUseBatch())
+                <button type="button" class="btn btn-primary" onclick="generateAll()">✨ Alle optimieren</button>
+                @else
+                    @include('seo.partials.batch-locked', ['label' => 'Alle optimieren'])
+                @endif
+                <button type="button" class="btn btn-secondary" onclick="analyzeAll()">🔍 Alle analysieren</button>
+                @include('seo.partials.batch-trial-hint')
+            </div>
+        </div>
+
+        @if(!isset($connectionError) && $rows)
+        <div class="side-card">
+            <div class="side-title">📊 Übersicht</div>
+            <div class="side-stats">
+                <div><span>Auf dieser Seite</span><strong>{{ count($rows) }} von {{ number_format($total ?? count($rows), 0, ',', '.') }}</strong></div>
+                @php
+                    $noTitle = count(array_filter($rows, fn($r) => empty($r['title'])));
+                    $noMeta  = count(array_filter($rows, fn($r) => empty($r['metaDesc'])));
+                    $noKw    = count(array_filter($rows, fn($r) => empty($r['keywords'])));
+                    $noText  = count(array_filter($rows, fn($r) => empty($r['description'])));
+                @endphp
+                <div><span>Ohne Meta Title</span><strong class="{{ $noTitle ? 'warn' : '' }}">{{ $noTitle }}</strong></div>
+                <div><span>Ohne Meta Description</span><strong class="{{ $noMeta ? 'warn' : '' }}">{{ $noMeta }}</strong></div>
+                <div><span>Ohne Keywords</span><strong class="{{ $noKw ? 'warn' : '' }}">{{ $noKw }}</strong></div>
+                <div><span>Ohne SEO-Text</span><strong class="{{ $noText ? 'warn' : '' }}">{{ $noText }}</strong></div>
+                <div><span>Sprache</span><strong>{{ $languages[$selectedLang] ?? $selectedLang }}</strong></div>
+                @if(count($rows[0]['langStatus'] ?? []) > 1)
+                    @foreach($rows[0]['langStatus'] as $ls)
+                        @if(!$ls['isCurrent'])
+                            @php $missing = count(array_filter($rows, fn($r) => !($r['langStatus'][$ls['langId']]['hasTitle'] && $r['langStatus'][$ls['langId']]['hasDesc']))); @endphp
+                            <div><span>{{ $ls['name'] }} fehlt noch</span><strong class="{{ $missing ? 'warn' : '' }}">{{ $missing }}</strong></div>
+                        @endif
+                    @endforeach
+                @endif
+            </div>
+        </div>
+        @endif
+
+        <details class="side-card">
+            <summary><span class="side-title">⚙️ KI-Anweisungen ({{ $isGerman ? 'Deutsch' : 'Englisch' }})</span></summary>
+            <div class="side-preview">{{ \Illuminate\Support\Str::limit(strtok($customPrompt ?? $defaultPrompt, "\n"), 60) }}</div>
+            <textarea id="customPrompt" rows="12" class="form-input" style="font-size:12px;resize:vertical;">{{ $customPrompt ?? $defaultPrompt }}</textarea>
+            <div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap;">
+                <button onclick="savePrompt()" class="ep-btn ep-btn-primary" style="font-size:12px;padding:4px 10px;">💾 Speichern</button>
+                <button onclick="resetPrompt()" class="ep-btn ep-btn-secondary" style="font-size:12px;padding:4px 10px;">🔄 Zurücksetzen</button>
+                <span id="prompt-status" style="font-size:11px;color:var(--text-3);"></span>
+            </div>
+            <div class="side-hint" style="margin-top:8px;">
+                Domain: <strong>{{ $storefrontDomain ?? '' }}</strong> · Sprache: <strong>{{ $languages[$selectedLang] ?? '' }}</strong>
+            </div>
+        </details>
+    </aside>
+</div>{{-- /.seo-layout --}}
 
 @push('scripts')
 <script>
