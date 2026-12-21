@@ -145,7 +145,9 @@ class ShopwareService
         int $page = 1,
         string $sort = 'name_asc',
         string $categoryId = '',
-        array $productNumbers = []
+        array $productNumbers = [],
+        string $seoFilter = '',
+        string $seoTagName = ''
     ): array {
         $filters = [
             ['type' => 'equals', 'field' => 'active', 'value' => true],
@@ -159,6 +161,15 @@ class ShopwareService
 
         if ($productNumbers) {
             $filters[] = ['type' => 'equalsAny', 'field' => 'productNumber', 'value' => array_values($productNumbers)];
+        }
+
+        // Optimierungsstatus über den SEOmaster-Tag (braucht Leserecht auf "tag").
+        if ($seoTagName !== '' && $seoFilter === 'done') {
+            $filters[] = ['type' => 'equals', 'field' => 'tags.name', 'value' => $seoTagName];
+        } elseif ($seoTagName !== '' && $seoFilter === 'open') {
+            $filters[] = ['type' => 'not', 'operator' => 'or', 'queries' => [
+                ['type' => 'equals', 'field' => 'tags.name', 'value' => $seoTagName],
+            ]];
         }
 
         if ($search) {
@@ -206,7 +217,7 @@ class ShopwareService
         return $this->resolveInheritedFields($res->json('data', []), $langId, self::PRODUCT_INHERITED);
     }
 
-    private const PRODUCT_FIELDS    = ['id', 'name', 'productNumber', 'translated', 'metaTitle', 'metaDescription', 'keywords', 'description', 'parentId'];
+    private const PRODUCT_FIELDS    = ['id', 'name', 'productNumber', 'translated', 'metaTitle', 'metaDescription', 'keywords', 'description', 'parentId', 'tagIds'];
     private const PRODUCT_INHERITED = ['name', 'metaTitle', 'metaDescription', 'description', 'keywords'];
 
     /**
@@ -286,6 +297,131 @@ class ShopwareService
         if ($ok && $clearCache) $this->clearHttpCache();
         
         return $ok;
+    }
+
+    // ── SEOmaster-Tags ────────────────────────────────────────────────────────
+    // Gespeicherte Produkte bekommen je Sprache einen Tag wie "SEOmaster DE", damit
+    // man sie in Shopware wiederfindet und in SEOmaster nach optimiert/offen filtern kann.
+
+    private array $tagNameCache = [];
+
+    public function seoTagName(string $langId): string
+    {
+        if (! isset($this->tagNameCache[$langId])) {
+            $code = '';
+            try {
+                $res = $this->post('/search/language', [
+                    'ids'          => [$langId],
+                    'associations' => ['locale' => new \stdClass],
+                    'includes'     => ['language' => ['id', 'name', 'locale'], 'locale' => ['code']],
+                ]);
+                $code = (string) ($res->json('data.0.locale.code') ?? '');
+                $name = (string) ($res->json('data.0.name') ?? '');
+            } catch (\Throwable) {
+                $name = '';
+            }
+            $suffix = $code !== '' ? strtoupper(strtok($code, '-_')) : ($name !== '' ? $name : substr($langId, 0, 6));
+            $this->tagNameCache[$langId] = 'SEOmaster ' . $suffix;
+        }
+        return $this->tagNameCache[$langId];
+    }
+
+    /**
+     * ID des Tags mit genau diesem Namen; null, wenn es ihn nicht gibt.
+     * Wirft ShopwarePermissionException, wenn die Integration Tags nicht lesen darf.
+     */
+    public function findTagId(string $name): ?string
+    {
+        $res = $this->request(fn () => $this->postOnce('/search/tag', [
+            'limit'    => 1,
+            'filter'   => [['type' => 'equals', 'field' => 'name', 'value' => $name]],
+            'includes' => ['tag' => ['id', 'name']],
+        ]));
+        return $res->json('data.0.id');
+    }
+
+    public function ensureTagId(string $name): string
+    {
+        if ($id = $this->findTagId($name)) return $id;
+
+        $id = str_replace('-', '', (string) \Illuminate\Support\Str::uuid());
+        $this->request(fn () => $this->postOnce('/tag', ['id' => $id, 'name' => $name]));
+        return $id;
+    }
+
+    /**
+     * Hängt den Tag an die Produkte an, ohne vorhandene Tags zu entfernen.
+     * Varianten, die ihre Tags vom Hauptartikel erben, bekommen dessen Tags mit dazu –
+     * sonst würden sie durch den eigenen Tag die geerbten verlieren.
+     *
+     * @return array<string,bool> productId => erfolgreich
+     */
+    public function addTagToProducts(array $productIds, string $tagId): array
+    {
+        $productIds = array_values(array_unique($productIds));
+        if (! $productIds) return [];
+
+        // Ohne sw-inheritance: tagIds sind nur die eigenen Tags (null = geerbt).
+        $own = $this->request(fn () => $this->postOnce('/search/product', [
+            'ids'      => $productIds,
+            'limit'    => count($productIds),
+            'includes' => ['product' => ['id', 'parentId', 'tagIds']],
+        ]))->json('data', []);
+
+        $parentIds = [];
+        foreach ($own as $p) {
+            if (! empty($p['parentId']) && empty($p['tagIds'])) $parentIds[] = $p['parentId'];
+        }
+        $parentTags = [];
+        if ($parentIds) {
+            $parents = $this->request(fn () => $this->postOnce('/search/product', [
+                'ids'      => array_values(array_unique($parentIds)),
+                'limit'    => count(array_unique($parentIds)),
+                'includes' => ['product' => ['id', 'tagIds']],
+            ]))->json('data', []);
+            foreach ($parents as $p) $parentTags[$p['id']] = $p['tagIds'] ?? [];
+        }
+
+        $result = array_fill_keys($productIds, false);
+        foreach ($own as $p) {
+            $ownTags = $p['tagIds'] ?? [];
+            if (in_array($tagId, $ownTags, true)) { $result[$p['id']] = true; continue; }
+
+            $tags = [$tagId];
+            if (! empty($p['parentId']) && ! $ownTags) {
+                $tags = array_values(array_unique(array_merge($parentTags[$p['parentId']] ?? [], [$tagId])));
+            }
+            try {
+                $res = $this->sendOnce('patch', '/product/' . $p['id'], ['tags' => array_map(fn ($id) => ['id' => $id], $tags)]);
+                $result[$p['id']] = in_array($res->status(), [200, 204]);
+            } catch (\Throwable) {
+                $result[$p['id']] = false;
+            }
+        }
+        return $result;
+    }
+
+    /** Führt eine Anfrage aus und übersetzt fehlende Shopware-Rechte in eine eigene Exception. */
+    private function request(callable $call): Response
+    {
+        try {
+            $res = $call();
+        } catch (\Illuminate\Http\Client\RequestException $e) {
+            $res = $e->response;
+        }
+        if ($res->status() === 403) {
+            throw new ShopwarePermissionException($this->missingPrivileges($res));
+        }
+        if (! $res->successful()) {
+            throw new \RuntimeException('Shopware HTTP ' . $res->status());
+        }
+        return $res;
+    }
+
+    private function missingPrivileges(Response $res): array
+    {
+        $detail = json_decode((string) $res->json('errors.0.detail', ''), true);
+        return (array) ($detail['missingPrivileges'] ?? []);
     }
 
     // ── Categories ────────────────────────────────────────────────────────────
@@ -484,6 +620,17 @@ class ShopwareService
             ->timeout(60) // Increased from 20 to 60 seconds
             ->retry(2, 1000) // Retry 2 times with 1s delay
             ->post($this->apiUrl . $path, $body);
+    }
+
+    /** Ohne Wiederholungen – für Aufrufe, bei denen fehlende Rechte (403) zu erwarten sind. */
+    private function postOnce(string $path, array $body): Response
+    {
+        return $this->sendOnce('post', $path, $body);
+    }
+
+    private function sendOnce(string $method, string $path, array $body): Response
+    {
+        return Http::withHeaders($this->headers())->timeout(30)->{$method}($this->apiUrl . $path, $body);
     }
 
     private function patch(string $path, array $body, string $langId = ''): Response
