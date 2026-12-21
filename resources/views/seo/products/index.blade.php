@@ -448,7 +448,9 @@ function toggleEdit(idx) {
     renderEditPanel(idx, products[idx]);
 }
 
-function renderEditPanel(idx, p, aiData = null, analysed = false) {
+// fields: welche Felder im Panel erscheinen (beim Optimieren nur die ausgewählten).
+function renderEditPanel(idx, p, aiData = null, analysed = false, fields = ['title', 'desc', 'text']) {
+    const show = f => fields.includes(f);
     const titleVal = (aiData?.title   ?? p.title)       || '';
     const descVal  = (aiData?.metaDesc ?? p.metaDesc)   || '';
     const seoVal   = (aiData?.seoText ?? p.description) || '';
@@ -462,7 +464,7 @@ function renderEditPanel(idx, p, aiData = null, analysed = false) {
         ${aiData ? '<div class="ai-note">✨ Von KI generiert – bitte prüfen und ggf. anpassen</div>' : ''}
         ${analysed ? '<div class="ai-note" style="background:rgba(14,165,233,0.08);border-color:rgba(14,165,233,0.25);color:#38bdf8;">🔍 Basierend auf Seitenanalyse optimiert</div>' : ''}
 
-        <div class="ep-field">
+        ${show('title') ? `<div class="ep-field">
             <div class="ep-label">
                 <span>Meta Title <span style="color:var(--text-3)">(metaTitle)</span></span>
                 <span id="tc-${idx}" class="char-hint ${tl>60?'over':tl>50?'good':''}">${tl}/60</span>
@@ -470,9 +472,9 @@ function renderEditPanel(idx, p, aiData = null, analysed = false) {
             <input type="text" class="ep-input" id="title-${idx}"
                    value="${esc(titleVal)}" maxlength="100" oninput="updateCounter(${idx},'title',60);markDirty(${idx})">
             <div class="char-bar"><div class="char-bar-fill" id="tb-${idx}" style="width:${Math.min(tl/60*100,100)}%;background:${tl>60?'var(--danger)':tl>50?'var(--success)':'var(--warning)'}"></div></div>
-        </div>
+        </div>` : ''}
 
-        <div class="ep-field">
+        ${show('desc') ? `<div class="ep-field">
             <div class="ep-label">
                 <span>Meta Description</span>
                 <span id="dc-${idx}" class="char-hint ${dl>155?'over':dl>130?'good':''}">${dl}/155</span>
@@ -480,9 +482,9 @@ function renderEditPanel(idx, p, aiData = null, analysed = false) {
             <textarea class="ep-textarea" id="desc-${idx}" rows="3" maxlength="300"
                       oninput="updateCounter(${idx},'desc',155);markDirty(${idx})">${esc(descVal)}</textarea>
             <div class="char-bar"><div class="char-bar-fill" id="db-${idx}" style="width:${Math.min(dl/155*100,100)}%;background:${dl>155?'var(--danger)':dl>130?'var(--success)':'var(--warning)'}"></div></div>
-        </div>
+        </div>` : ''}
 
-        <div class="ep-field">
+        ${show('text') ? `<div class="ep-field">
             <div class="ep-label">
                 <span>Produktbeschreibung <span style="color:var(--text-3)">(description)</span></span>
                 <span id="sc-${idx}" class="char-hint ${seoTxt>=200&&seoTxt<=400?'good':'warn'}">~${seoTxt} Zeichen</span>
@@ -490,7 +492,7 @@ function renderEditPanel(idx, p, aiData = null, analysed = false) {
             <textarea class="ep-textarea" id="seotext-${idx}" rows="8"
                       oninput="updateSeoPreview(${idx});markDirty(${idx})">${esc(seoVal)}</textarea>
             ${seoVal ? `<div class="seo-preview-box" id="preview-${idx}">${seoVal}</div>` : ''}
-        </div>
+        </div>` : ''}
 
         <div style="display:flex;gap:8px;margin-top:4px;">
             <button class="btn btn-primary" onclick="saveProduct(${idx},'${products[idx].id}')" style="flex:1;padding:8px;">
@@ -565,47 +567,55 @@ async function optimizeProduct(idx) {
 
         if (!data.success) { panel.innerHTML = `<div class="edit-panel" style="color:var(--danger)">❌ ${esc(data.error)}</div>`; return; }
 
-        renderEditPanel(idx, p, data, !!scraped?.content);
+        renderEditPanel(idx, p, data, !!scraped?.content, generate);
     } catch(e) {
         panel.innerHTML = `<div class="edit-panel" style="color:var(--danger)">❌ Netzwerkfehler: ${esc(e.message)}</div>`;
     }
 }
 
 // ── Save ──────────────────────────────────────────────────────
+// Nur Felder, die im Panel stehen UND sich gegenüber Shopware geändert haben.
+// So bleibt z. B. die Produktbeschreibung unangetastet, wenn nur Meta-Daten optimiert wurden.
+function readPanel(idx) {
+    const p = products[idx];
+    const item = { productId: p.id };
+    const fields = [['title', 'title-', p.title], ['metaDesc', 'desc-', p.metaDesc], ['seoText', 'seotext-', p.description]];
+    for (const [key, prefix, original] of fields) {
+        const el = document.getElementById(prefix + idx);
+        if (el && el.value !== (original || '').replace(/\r\n?/g, '\n')) item[key] = el.value;
+    }
+    return item;
+}
+
+const hasChanges = item => ['title', 'metaDesc', 'seoText'].some(k => k in item);
+
 async function saveProduct(idx, productId) {
-    const title   = document.getElementById('title-'   + idx)?.value || '';
-    const metaDesc = document.getElementById('desc-'   + idx)?.value || '';
-    const seoText = document.getElementById('seotext-' + idx)?.value || '';
+    const item = readPanel(idx);
+    if (!hasChanges(item)) { applySaved(idx, item); showToast('Keine Änderungen zu speichern'); return; }
 
     const res  = await fetch(ROUTES.save, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf() },
-        body:    JSON.stringify({ productId, langId: LANG_ID, title, metaDesc, seoText }),
+        body:    JSON.stringify({ ...item, productId, langId: LANG_ID }),
     });
     const data = await res.json();
 
     if (data.success) {
-        applySaved(idx, title, metaDesc, seoText);
+        applySaved(idx, item);
         showToast('✅ Gespeichert in Shopware!');
     } else {
         alert('❌ ' + (data.error || 'Unbekannter Fehler'));
     }
 }
 
-function readPanel(idx) {
-    return {
-        productId: products[idx].id,
-        title:    document.getElementById('title-'   + idx)?.value || '',
-        metaDesc: document.getElementById('desc-'     + idx)?.value || '',
-        seoText:  document.getElementById('seotext-'  + idx)?.value || '',
-    };
-}
-
-function applySaved(idx, title, metaDesc, seoText) {
-    products[idx] = { ...products[idx], title, metaDesc, description: seoText };
+function applySaved(idx, item) {
+    const p = products[idx];
+    if ('title'    in item) p.title       = item.title;
+    if ('metaDesc' in item) p.metaDesc    = item.metaDesc;
+    if ('seoText'  in item) p.description = item.seoText;
     const row = document.getElementById('row-' + idx);
-    row.querySelector('.result-title-link').textContent = title || products[idx].name;
-    row.querySelector('.result-desc').textContent       = metaDesc || '';
+    row.querySelector('.result-title-link').textContent = p.title || p.name;
+    row.querySelector('.result-desc').textContent       = p.metaDesc || '';
     document.getElementById('edit-' + idx).style.display = 'none';
     dirty.delete(idx);
     updateSaveAllBar();
@@ -672,7 +682,7 @@ async function saveAll() {
             const ok = results?.[k]?.success === true;
             const panel = document.querySelector('#edit-' + idx + ' .edit-panel');
             if (ok) {
-                applySaved(idx, items[k].title, items[k].metaDesc, items[k].seoText);
+                applySaved(idx, items[k]);
                 panel?.classList.remove('save-failed');
                 saved++;
             } else {
