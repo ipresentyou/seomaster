@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Seo;
 
 use App\Models\SeoProject;
-use App\Services\ShopwarePermissionException;
 use App\Services\StorefrontScraper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,6 +69,7 @@ class ProductSeoController extends BaseSeoController
                 $rawProducts = $result['data'];
                 $total       = $result['total'];
                 $productIds  = array_column($rawProducts, 'id');
+                $taggedIds   = $this->taggedIds('product', $productIds, $seoTag);
                 $seoUrls     = $productIds ? $this->shopware->getSeoUrls($productIds, $selectedSc, $selectedLang) : [];
                 $base        = $meta['domains'][$selectedSc][$selectedLang]['url'] ?? '';
 
@@ -105,7 +105,7 @@ class ProductSeoController extends BaseSeoController
                         'metaDesc'      => $desc,
                         'description'   => $a['translated']['description']     ?? $a['description']     ?? '',
                     'keywords'      => $a['translated']['keywords']          ?? $a['keywords']          ?? '',
-                    'seoTagged'     => $seoTag['id'] !== null && in_array($seoTag['id'], $prod['tagIds'] ?? [], true),
+                    'seoTagged'     => in_array($prod['id'], $taggedIds, true),
                     'url'           => isset($seoUrls[$prod['id']]) ? $base . '/' . ltrim($seoUrls[$prod['id']], '/') : '',
                     'langStatus'    => $this->buildLangStatus(
                         $selectedLang, ! empty($title), ! empty($desc),
@@ -371,7 +371,7 @@ class ProductSeoController extends BaseSeoController
 
             $tagged = false; $tagError = null;
             if ($payload !== [] && ($v['tag'] ?? false)) {
-                [$res, $tagError] = $this->tagSaved([$v['productId']], $v['langId']);
+                [$res, $tagError] = $this->tagSaved('product', [$v['productId']], $v['langId']);
                 $tagged = $res[$v['productId']] ?? false;
             }
 
@@ -424,7 +424,7 @@ class ProductSeoController extends BaseSeoController
                     if ($results[$k]['success'] && $this->productPayload($item) !== []) $toTag[] = $item['productId'];
                 }
                 if ($toTag) {
-                    [$tagRes, $tagError] = $this->tagSaved($toTag, $v['langId']);
+                    [$tagRes, $tagError] = $this->tagSaved('product', $toTag, $v['langId']);
                     foreach ($results as &$r) $r['tagged'] = $tagRes[$r['productId']] ?? false;
                     unset($r);
                 }
@@ -434,41 +434,6 @@ class ProductSeoController extends BaseSeoController
 
             return $this->ok(['results' => $results, 'tagError' => $tagError]);
         });
-    }
-
-    /** Name, ID und Verfügbarkeit des SEOmaster-Tags für diese Sprache. */
-    private function seoTagInfo(string $langId): array
-    {
-        $name = $this->shopware->seoTagName($langId);
-        try {
-            return ['name' => $name, 'id' => $this->shopware->findTagId($name), 'available' => true, 'missing' => []];
-        } catch (ShopwarePermissionException $e) {
-            return ['name' => $name, 'id' => null, 'available' => false, 'missing' => $e->missingPrivileges];
-        } catch (\Throwable) {
-            return ['name' => $name, 'id' => null, 'available' => false, 'missing' => []];
-        }
-    }
-
-    /**
-     * Setzt den SEOmaster-Tag der Sprache an die Produkte. Ein Fehler hier macht das
-     * Speichern nicht rückgängig, sondern wird nur gemeldet.
-     *
-     * @return array{0: array<string,bool>, 1: ?string}
-     */
-    private function tagSaved(array $productIds, string $langId): array
-    {
-        try {
-            $tagId = $this->shopware->ensureTagId($this->shopware->seoTagName($langId));
-            $res   = $this->shopware->addTagToProducts($productIds, $tagId);
-            $error = in_array(false, $res, true) ? 'Tag konnte nicht bei allen Produkten gesetzt werden.' : null;
-            return [$res, $error];
-        } catch (ShopwarePermissionException $e) {
-            $missing = implode(', ', $e->missingPrivileges) ?: 'Tags lesen/anlegen';
-            return [array_fill_keys($productIds, false), "Gespeichert, aber Tag nicht gesetzt: Der Shopware-Integration fehlen Rechte ({$missing})."];
-        } catch (\Throwable $e) {
-            \Log::warning('SEOmaster-Tag fehlgeschlagen', ['error' => $e->getMessage()]);
-            return [array_fill_keys($productIds, false), 'Gespeichert, aber Tag konnte nicht gesetzt werden.'];
-        }
     }
 
     private function productPayload(array $v): array

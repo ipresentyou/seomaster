@@ -187,4 +187,52 @@ abstract class BaseSeoController extends Controller
 
         return compact('languages', 'salesChannels', 'domains', 'storefrontUrl', 'domainName');
     }
+
+    // ── SEOmaster-Tag ─────────────────────────────────────────────────────────
+
+    /** Name, ID und Verfügbarkeit des SEOmaster-Tags für diese Sprache. */
+    protected function seoTagInfo(string $langId): array
+    {
+        $name = $this->shopware->seoTagName($langId);
+        try {
+            return ['name' => $name, 'id' => $this->shopware->findTagId($name), 'available' => true, 'missing' => []];
+        } catch (\App\Services\ShopwarePermissionException $e) {
+            return ['name' => $name, 'id' => null, 'available' => false, 'missing' => $e->missingPrivileges];
+        } catch (\Throwable) {
+            return ['name' => $name, 'id' => null, 'available' => false, 'missing' => []];
+        }
+    }
+
+    /** IDs (aus $ids), die den SEOmaster-Tag tragen; leer, wenn es den Tag (noch) nicht gibt. */
+    protected function taggedIds(string $entity, array $ids, array $seoTag): array
+    {
+        if (! $ids || ! $seoTag['available'] || $seoTag['id'] === null) return [];
+        try {
+            return $this->shopware->taggedIds($entity, $ids, $seoTag['id']);
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Setzt den SEOmaster-Tag der Sprache. Ein Fehler hier macht das Speichern
+     * nicht rückgängig, sondern wird nur gemeldet.
+     *
+     * @return array{0: array<string,bool>, 1: ?string}
+     */
+    protected function tagSaved(string $entity, array $ids, string $langId): array
+    {
+        try {
+            $tagId = $this->shopware->ensureTagId($this->shopware->seoTagName($langId));
+            $res   = $this->shopware->addTag($entity, $ids, $tagId);
+            $error = in_array(false, $res, true) ? 'Tag konnte nicht überall gesetzt werden.' : null;
+            return [$res, $error];
+        } catch (\App\Services\ShopwarePermissionException $e) {
+            $missing = implode(', ', $e->missingPrivileges) ?: 'Tags lesen/anlegen';
+            return [array_fill_keys($ids, false), "Gespeichert, aber Tag nicht gesetzt: Der Shopware-Integration fehlen Rechte ({$missing})."];
+        } catch (\Throwable $e) {
+            \Log::warning('SEOmaster-Tag fehlgeschlagen', ['entity' => $entity, 'error' => $e->getMessage()]);
+            return [array_fill_keys($ids, false), 'Gespeichert, aber Tag konnte nicht gesetzt werden.'];
+        }
+    }
 }

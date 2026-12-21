@@ -163,14 +163,7 @@ class ShopwareService
             $filters[] = ['type' => 'equalsAny', 'field' => 'productNumber', 'value' => array_values($productNumbers)];
         }
 
-        // Optimierungsstatus über den SEOmaster-Tag (braucht Leserecht auf "tag").
-        if ($seoTagName !== '' && $seoFilter === 'done') {
-            $filters[] = ['type' => 'equals', 'field' => 'tags.name', 'value' => $seoTagName];
-        } elseif ($seoTagName !== '' && $seoFilter === 'open') {
-            $filters[] = ['type' => 'not', 'operator' => 'or', 'queries' => [
-                ['type' => 'equals', 'field' => 'tags.name', 'value' => $seoTagName],
-            ]];
-        }
+        $filters = array_merge($filters, $this->seoTagFilters($seoFilter, $seoTagName));
 
         if ($search) {
             $filters[] = ['type' => 'multi', 'operator' => 'or', 'queries' => [
@@ -217,7 +210,7 @@ class ShopwareService
         return $this->resolveInheritedFields($res->json('data', []), $langId, self::PRODUCT_INHERITED);
     }
 
-    private const PRODUCT_FIELDS    = ['id', 'name', 'productNumber', 'translated', 'metaTitle', 'metaDescription', 'keywords', 'description', 'parentId', 'tagIds'];
+    private const PRODUCT_FIELDS    = ['id', 'name', 'productNumber', 'translated', 'metaTitle', 'metaDescription', 'keywords', 'description', 'parentId'];
     private const PRODUCT_INHERITED = ['name', 'metaTitle', 'metaDescription', 'description', 'keywords'];
 
     /**
@@ -350,55 +343,96 @@ class ShopwareService
     }
 
     /**
-     * Hängt den Tag an die Produkte an, ohne vorhandene Tags zu entfernen.
+     * Welche der IDs den Tag tragen. Bei Produkten zählt ein vom Hauptartikel geerbter Tag mit.
+     * (tagIds ist in der Admin-API lesegeschützt, daher Filter auf tags.id.)
+     *
+     * @return string[]
+     */
+    public function taggedIds(string $entity, array $ids, string $tagId): array
+    {
+        $ids = array_values(array_unique($ids));
+        if (! $ids) return [];
+
+        $res = $this->request(fn () => $this->postOnce('/search/' . $entity, [
+            'limit'    => count($ids),
+            'filter'   => [
+                ['type' => 'equalsAny', 'field' => 'id', 'value' => $ids],
+                ['type' => 'equals', 'field' => 'tags.id', 'value' => $tagId],
+            ],
+            'includes' => [$entity => ['id']],
+        ], $entity === 'product' ? ['sw-inheritance' => 'true'] : []));
+
+        return array_column($res->json('data', []), 'id');
+    }
+
+    /**
+     * Hängt den Tag an Produkte oder Kategorien an, ohne vorhandene Tags zu entfernen.
      * Varianten, die ihre Tags vom Hauptartikel erben, bekommen dessen Tags mit dazu –
      * sonst würden sie durch den eigenen Tag die geerbten verlieren.
      *
-     * @return array<string,bool> productId => erfolgreich
+     * @return array<string,bool> id => erfolgreich
      */
-    public function addTagToProducts(array $productIds, string $tagId): array
+    public function addTag(string $entity, array $ids, string $tagId): array
     {
-        $productIds = array_values(array_unique($productIds));
-        if (! $productIds) return [];
+        $ids = array_values(array_unique($ids));
+        if (! $ids) return [];
 
-        // Ohne sw-inheritance: tagIds sind nur die eigenen Tags (null = geerbt).
-        $own = $this->request(fn () => $this->postOnce('/search/product', [
-            'ids'      => $productIds,
-            'limit'    => count($productIds),
-            'includes' => ['product' => ['id', 'parentId', 'tagIds']],
+        $isProduct = $entity === 'product';
+        // Ohne sw-inheritance liefert die Verknüpfung nur die eigenen Tags.
+        $own = $this->request(fn () => $this->postOnce('/search/' . $entity, [
+            'ids'          => $ids,
+            'limit'        => count($ids),
+            'associations' => ['tags' => new \stdClass],
+            'includes'     => [$entity => $isProduct ? ['id', 'parentId', 'tags'] : ['id', 'tags'], 'tag' => ['id']],
         ]))->json('data', []);
 
-        $parentIds = [];
-        foreach ($own as $p) {
-            if (! empty($p['parentId']) && empty($p['tagIds'])) $parentIds[] = $p['parentId'];
-        }
+        $tagIdsOf = fn (array $e) => array_column($e['tags'] ?? [], 'id');
+
         $parentTags = [];
+        $parentIds  = $isProduct
+            ? array_values(array_unique(array_filter(array_map(
+                fn ($p) => ! empty($p['parentId']) && ! $tagIdsOf($p) ? $p['parentId'] : null, $own
+            ))))
+            : [];
         if ($parentIds) {
             $parents = $this->request(fn () => $this->postOnce('/search/product', [
-                'ids'      => array_values(array_unique($parentIds)),
-                'limit'    => count(array_unique($parentIds)),
-                'includes' => ['product' => ['id', 'tagIds']],
+                'ids'          => $parentIds,
+                'limit'        => count($parentIds),
+                'associations' => ['tags' => new \stdClass],
+                'includes'     => ['product' => ['id', 'tags'], 'tag' => ['id']],
             ]))->json('data', []);
-            foreach ($parents as $p) $parentTags[$p['id']] = $p['tagIds'] ?? [];
+            foreach ($parents as $p) $parentTags[$p['id']] = $tagIdsOf($p);
         }
 
-        $result = array_fill_keys($productIds, false);
-        foreach ($own as $p) {
-            $ownTags = $p['tagIds'] ?? [];
-            if (in_array($tagId, $ownTags, true)) { $result[$p['id']] = true; continue; }
+        $result = array_fill_keys($ids, false);
+        foreach ($own as $e) {
+            $ownTags = $tagIdsOf($e);
+            if (in_array($tagId, $ownTags, true)) { $result[$e['id']] = true; continue; }
 
             $tags = [$tagId];
-            if (! empty($p['parentId']) && ! $ownTags) {
-                $tags = array_values(array_unique(array_merge($parentTags[$p['parentId']] ?? [], [$tagId])));
+            if ($isProduct && ! empty($e['parentId']) && ! $ownTags) {
+                $tags = array_values(array_unique(array_merge($parentTags[$e['parentId']] ?? [], [$tagId])));
             }
             try {
-                $res = $this->sendOnce('patch', '/product/' . $p['id'], ['tags' => array_map(fn ($id) => ['id' => $id], $tags)]);
-                $result[$p['id']] = in_array($res->status(), [200, 204]);
+                $res = $this->sendOnce('patch', '/' . $entity . '/' . $e['id'], ['tags' => array_map(fn ($id) => ['id' => $id], $tags)]);
+                $result[$e['id']] = in_array($res->status(), [200, 204]);
             } catch (\Throwable) {
-                $result[$p['id']] = false;
+                $result[$e['id']] = false;
             }
         }
         return $result;
+    }
+
+    /** Filter "optimiert"/"offen" über den SEOmaster-Tag (braucht Leserecht auf "tag"). */
+    private function seoTagFilters(string $seoFilter, string $seoTagName): array
+    {
+        if ($seoTagName === '') return [];
+        $hasTag = ['type' => 'equals', 'field' => 'tags.name', 'value' => $seoTagName];
+        return match ($seoFilter) {
+            'done'  => [$hasTag],
+            'open'  => [['type' => 'not', 'operator' => 'or', 'queries' => [$hasTag]]],
+            default => [],
+        };
     }
 
     /** Führt eine Anfrage aus und übersetzt fehlende Shopware-Rechte in eine eigene Exception. */
@@ -438,12 +472,15 @@ class ShopwareService
         int $limit = 50,
         int $page = 1,
         string $search = '',
-        string $sort = 'name_asc'
+        string $sort = 'name_asc',
+        string $seoFilter = '',
+        string $seoTagName = ''
     ): array {
         $filters = $this->categoryBaseFilters($navRootId);
         if ($search !== '') {
             $filters[] = ['type' => 'contains', 'field' => 'name', 'value' => $search];
         }
+        $filters = array_merge($filters, $this->seoTagFilters($seoFilter, $seoTagName));
 
         // MySQL sorts NULL first on ASC → "missing first" works server-side.
         $sorting = match ($sort) {
@@ -623,14 +660,14 @@ class ShopwareService
     }
 
     /** Ohne Wiederholungen – für Aufrufe, bei denen fehlende Rechte (403) zu erwarten sind. */
-    private function postOnce(string $path, array $body): Response
+    private function postOnce(string $path, array $body, array $extraHeaders = []): Response
     {
-        return $this->sendOnce('post', $path, $body);
+        return $this->sendOnce('post', $path, $body, $extraHeaders);
     }
 
-    private function sendOnce(string $method, string $path, array $body): Response
+    private function sendOnce(string $method, string $path, array $body, array $extraHeaders = []): Response
     {
-        return Http::withHeaders($this->headers())->timeout(30)->{$method}($this->apiUrl . $path, $body);
+        return Http::withHeaders(array_merge($this->headers(), $extraHeaders))->timeout(30)->{$method}($this->apiUrl . $path, $body);
     }
 
     private function patch(string $path, array $body, string $langId = ''): Response

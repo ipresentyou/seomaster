@@ -28,6 +28,8 @@ class CategorySeoController extends BaseSeoController
             $total        = 0;
             $search       = trim((string) $request->input('search', ''));
             $sort         = (string) $request->input('sort', 'name_asc');
+            $seoFilter    = in_array($request->input('seo'), ['done', 'open'], true) ? $request->input('seo') : '';
+            $seoTag       = ['name' => '', 'id' => null, 'available' => false, 'missing' => []];
 
             $meta = $this->buildPageMeta($selectedSc, $selectedLang);
             $salesChannels = $meta['salesChannels'];
@@ -35,16 +37,23 @@ class CategorySeoController extends BaseSeoController
             if (! $selectedSc) $selectedSc   = array_key_first($salesChannels) ?? '';
             if (! $selectedLang) $selectedLang = array_key_first($meta['domains'][$selectedSc] ?? []) ?? '';
 
+            if ($selectedLang) $seoTag = $this->seoTagInfo($selectedLang);
+            if (! $seoTag['available']) $seoFilter = '';
+
             $rows = [];
             $storefrontDomain = $meta['domains'][$selectedSc][$selectedLang]['url'] ?? '';
             if ($selectedSc && $selectedLang && isset($salesChannels[$selectedSc])) {
                 $navRootId   = $salesChannels[$selectedSc]['navigationCategoryId'] ?? '';
                 $result        = $navRootId
-                    ? $this->shopware->getCategories($selectedLang, $navRootId, $limit, $page, $search, $sort)
+                    ? $this->shopware->getCategories(
+                        $selectedLang, $navRootId, $limit, $page, $search, $sort,
+                        $seoFilter, $seoTag['available'] ? $seoTag['name'] : ''
+                    )
                     : ['data' => [], 'total' => 0];
                 $rawCategories = $result['data'];
                 $total         = $result['total'];
                 $categoryIds = array_column($rawCategories, 'id');
+                $taggedIds   = $this->taggedIds('category', $categoryIds, $seoTag);
                 $seoUrls     = $categoryIds ? $this->shopware->getSeoUrls($categoryIds, $selectedSc, $selectedLang) : [];
                 $base        = $meta['domains'][$selectedSc][$selectedLang]['url'] ?? '';
                 $storefrontDomain = $base;
@@ -79,6 +88,7 @@ class CategorySeoController extends BaseSeoController
                     'keywords' => $a['translated']['keywords']          ?? $a['keywords']          ?? '',
                     'description' => $a['translated']['description']   ?? $a['description']       ?? '',
                     'type'     => $a['type'] ?? 'page',
+                    'seoTagged' => in_array($cat['id'], $taggedIds, true),
                     'url'      => isset($seoUrls[$cat['id']]) ? $base . '/' . ltrim($seoUrls[$cat['id']], '/') : '',
                     'langStatus' => $this->buildLangStatus(
                         $selectedLang, ! empty($title), ! empty($desc),
@@ -93,7 +103,7 @@ class CategorySeoController extends BaseSeoController
 
         return view('seo.categories.index', array_merge($meta, compact(
             'project', 'rows', 'selectedSc', 'selectedLang', 'limit', 'salesChannels', 'storefrontDomain',
-            'search', 'sort', 'isGerman', 'customPrompt', 'page', 'total'
+            'search', 'sort', 'isGerman', 'customPrompt', 'page', 'total', 'seoFilter', 'seoTag'
         )));
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             // Connection timeout or network error
@@ -233,6 +243,7 @@ class CategorySeoController extends BaseSeoController
                 'metaDesc'   => 'nullable|string|max:500',
                 'keywords'   => 'nullable|string|max:500',
                 'seoText'    => 'nullable|string',
+                'tag'        => 'sometimes|boolean',
             ]);
 
             $payload = array_filter([
@@ -243,12 +254,17 @@ class CategorySeoController extends BaseSeoController
             ], fn($val) => $val !== '');
 
             $ok = $this->shopware->saveCategory($v['categoryId'], $v['langId'], $payload);
+            if (! $ok) return $this->err('Shopware PATCH fehlgeschlagen', 500);
 
-            if ($ok) {
-                $this->log('meta.saved', 'category', $v['categoryId'], $payload);
+            $this->log('meta.saved', 'category', $v['categoryId'], $payload);
+
+            $tagged = false; $tagError = null;
+            if ($payload !== [] && ($v['tag'] ?? false)) {
+                [$res, $tagError] = $this->tagSaved('category', [$v['categoryId']], $v['langId']);
+                $tagged = $res[$v['categoryId']] ?? false;
             }
 
-            return $ok ? $this->ok() : $this->err('Shopware PATCH fehlgeschlagen', 500);
+            return $this->ok(['tagged' => $tagged, 'tagError' => $tagError]);
         });
     }
 

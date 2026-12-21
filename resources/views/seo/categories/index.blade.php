@@ -27,6 +27,10 @@
 .result-desc { font-size:13px;color:var(--text-2);margin-top:4px;line-height:1.6;max-width:620px; }
 .result-meta { display:flex;gap:10px;margin-top:8px;font-size:11px;color:var(--text-3);flex-wrap:wrap; }
 .result-meta span { display:flex;align-items:center;gap:4px; }
+.result-meta .seo-tag-badge {
+    padding:1px 8px;border-radius:99px;font-weight:500;
+    background:var(--accent-light);color:var(--accent);border:1px solid #c6dafc;
+}
 
 .lang-badges { display:flex;gap:6px;margin-top:8px;flex-wrap:wrap; }
 .lang-badge {
@@ -109,6 +113,14 @@
             <option value="name_desc"     {{ ($sort ?? '') === 'name_desc'     ? 'selected' : '' }}>Name Z–A</option>
             <option value="missing_title" {{ ($sort ?? '') === 'missing_title' ? 'selected' : '' }}>Ohne Meta-Title zuerst</option>
             <option value="missing_desc"  {{ ($sort ?? '') === 'missing_desc'  ? 'selected' : '' }}>Ohne Beschreibung zuerst</option>
+        </select>
+        @php $seoTagInfo = $seoTag ?? ['name' => '', 'available' => false, 'missing' => []]; @endphp
+        <select class="seo-select" name="seo" onchange="this.form.submit()"
+                {{ $seoTagInfo['available'] ? '' : 'disabled' }}
+                title="{{ $seoTagInfo['available'] ? 'Nach Tag „' . $seoTagInfo['name'] . '“ filtern' : 'Nicht verfügbar: Die Shopware-Integration darf keine Tags lesen' }}">
+            <option value=""     {{ ($seoFilter ?? '') === ''     ? 'selected' : '' }}>Alle Kategorien</option>
+            <option value="open" {{ ($seoFilter ?? '') === 'open' ? 'selected' : '' }}>Nicht optimiert</option>
+            <option value="done" {{ ($seoFilter ?? '') === 'done' ? 'selected' : '' }}>Optimiert (Tag)</option>
         </select>
         <select class="seo-select" name="max" onchange="this.form.submit()" title="Kategorien pro Seite">
             @foreach([25, 50, 100, 250] as $size)
@@ -198,6 +210,8 @@ Focus on strong search visibility and high click-through rates.';
 
     <div class="result-meta">
         <span>📄 {{ $cat['type'] }}</span>
+        <span class="seo-tag-badge" id="tagbadge-{{ $idx }}" title="In Shopware mit diesem Tag als optimiert markiert"
+              style="{{ !empty($cat['seoTagged']) ? '' : 'display:none' }}">🏷️ {{ $seoTagInfo['name'] }}</span>
         @if($cat['keywords'])
             <span>🔑 {{ count(explode(',', $cat['keywords'])) }} Keywords</span>
         @else
@@ -259,6 +273,21 @@ Focus on strong search visibility and high click-through rates.';
                 <label class="opt-check"><input type="checkbox" id="opt-overwrite"> Vorhandene überschreiben</label>
             </div>
             <div class="side-hint">Ohne Haken erzeugt „Alle optimieren“ nur fehlende Felder und überspringt bereits gepflegte Kategorien.</div>
+            <div class="side-divider"></div>
+            <div class="side-options">
+                <label class="opt-check" style="{{ $seoTagInfo['available'] ? '' : 'opacity:.55;cursor:not-allowed;' }}">
+                    <input type="checkbox" id="opt-tag" {{ $seoTagInfo['available'] ? 'checked' : 'disabled' }}>
+                    Tag „{{ $seoTagInfo['name'] ?: 'SEOmaster' }}“ setzen
+                </label>
+            </div>
+            @if($seoTagInfo['available'])
+                <div class="side-hint">Gespeicherte Kategorien werden in Shopware markiert. Filter oben: „Nicht optimiert“ / „Optimiert“.</div>
+            @elseif(!isset($connectionError))
+                <div class="side-hint" style="color:var(--warning);">
+                    Nicht verfügbar: Die Shopware-Integration darf keine Tags lesen{{ $seoTagInfo['missing'] ? ' (' . implode(', ', $seoTagInfo['missing']) . ')' : '' }}.
+                    In Shopware unter Einstellungen → System → Integrationen die Rolle „Administrator“ oder Rechte für Tags ergänzen.
+                </div>
+            @endif
             <div class="side-actions">
                 @if(auth()->user()->canUseBatch())
                 <button type="button" class="btn btn-primary" onclick="generateAll()">✨ Alle optimieren</button>
@@ -285,6 +314,9 @@ Focus on strong search visibility and high click-through rates.';
                 <div><span>Ohne Meta Description</span><strong class="{{ $noMeta ? 'warn' : '' }}">{{ $noMeta }}</strong></div>
                 <div><span>Ohne Keywords</span><strong class="{{ $noKw ? 'warn' : '' }}">{{ $noKw }}</strong></div>
                 <div><span>Ohne SEO-Text</span><strong class="{{ $noText ? 'warn' : '' }}">{{ $noText }}</strong></div>
+                @if($seoTagInfo['available'])
+                <div><span>Mit Tag „{{ $seoTagInfo['name'] }}“</span><strong>{{ count(array_filter($rows, fn($r) => !empty($r['seoTagged']))) }}</strong></div>
+                @endif
                 <div><span>Sprache</span><strong>{{ $languages[$selectedLang] ?? $selectedLang }}</strong></div>
                 @if(count($rows[0]['langStatus'] ?? []) > 1)
                     @foreach($rows[0]['langStatus'] as $ls)
@@ -510,6 +542,10 @@ function readPanel(idx) {
     return item;
 }
 
+// SEOmaster-Tag nach dem Speichern setzen? (Haken in der Seitenleiste)
+const wantTag = () => { const el = document.getElementById('opt-tag'); return !!(el && el.checked && !el.disabled); };
+function showTagBadge(idx) { const b = document.getElementById('tagbadge-' + idx); if (b) b.style.display = ''; }
+
 async function saveCategory(idx, categoryId) {
     const item = readPanel(idx);
     const done = () => {
@@ -527,13 +563,15 @@ async function saveCategory(idx, categoryId) {
 
     const res  = await fetch(ROUTES.save, {
         method:'POST', headers:{'Content-Type':'application/json','X-CSRF-TOKEN':csrf()},
-        body: JSON.stringify({ ...item, categoryId, langId:LANG_ID }),
+        body: JSON.stringify({ ...item, categoryId, langId:LANG_ID, tag: wantTag() }),
     });
     const data = await res.json();
 
     if (data.success) {
         done();
-        showToast('✅ Gespeichert in Shopware!');
+        if (data.tagged) showTagBadge(idx);
+        if (data.tagError) alert('⚠️ ' + data.tagError);
+        else showToast('✅ Gespeichert in Shopware!');
     } else {
         alert('❌ ' + (data.error || 'Unbekannter Fehler'));
     }
