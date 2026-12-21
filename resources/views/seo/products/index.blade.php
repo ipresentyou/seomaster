@@ -150,8 +150,8 @@
     position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 998;
     display: none; align-items: center; gap: 12px;
     padding: 10px 14px; border-radius: 10px; font-size: 13px; color: var(--text-1);
-    background: #1c1b22; border: 1px solid rgba(255,255,255,0.12);
-    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    box-shadow: 0 1px 3px rgba(60,64,67,.3), 0 4px 12px 3px rgba(60,64,67,.15);
 }
 .save-all-bar.visible { display: flex; }
 .edit-panel.save-failed { border-color: var(--danger); }
