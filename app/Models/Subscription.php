@@ -16,6 +16,7 @@ class Subscription extends Model
         'cancelled_at', 'paypal_subscription_id', 'paypal_order_id', 'paypal_status',
         'amount', 'currency',
         'trial_feedback_sent_at',
+        'suspended_at', 'suspension_reason',
     ];
 
     protected $casts = [
@@ -25,6 +26,7 @@ class Subscription extends Model
         'cancelled_at'          => 'datetime',
         'amount'                => 'float',
         'trial_feedback_sent_at' => 'datetime',
+        'suspended_at'          => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -92,6 +94,14 @@ class Subscription extends Model
     public function accessEndsAt(): ?\Illuminate\Support\Carbon
     {
         return $this->paypal_subscription_id ? $this->current_period_end : $this->trial_ends_at;
+    }
+
+    /**
+     * Vom Admin wegen offener Zahlung gesperrt (nicht durch PayPal).
+     */
+    public function isPaymentSuspended(): bool
+    {
+        return $this->status === 'suspended' && $this->suspended_at !== null;
     }
 
     public function isTrial(): bool

@@ -521,5 +521,45 @@
 </div>
 
 @stack('scripts')
+@php
+    $paymentSuspension = auth()->user()->hasRole('admin') ? null : auth()->user()->paymentSuspendedSubscription();
+@endphp
+@if($paymentSuspension)
+    <div id="payment-suspension-modal" class="ps-overlay" role="dialog" aria-modal="true" aria-labelledby="ps-title" hidden>
+        <div class="ps-dialog">
+            <h2 id="ps-title">Zugang vorübergehend gesperrt</h2>
+            <p>Für dein Abonnement ist eine Rechnung noch offen. Deshalb sind die SEO-Tools derzeit gesperrt.</p>
+            @if($paymentSuspension->suspension_reason)
+                <p class="ps-reason">{!! nl2br(e($paymentSuspension->suspension_reason)) !!}</p>
+            @endif
+            <p>Sobald die Zahlung bei uns eingegangen ist, schalten wir deinen Zugang wieder frei. Deine Projekte und Einstellungen bleiben erhalten.</p>
+            <p class="ps-contact">Fragen oder bereits bezahlt? Melde dich unter <a href="{{ route('contact.index') }}">Kontakt</a>.</p>
+            <div class="ps-actions">
+                <button type="button" class="btn btn-primary" id="ps-close">Verstanden</button>
+            </div>
+        </div>
+    </div>
+    <style>
+        .ps-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(32,33,36,0.5); display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .ps-overlay[hidden] { display: none; }
+        .ps-dialog { max-width: 480px; width: 100%; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; padding: 24px; color: var(--text-1); font-size: 14px; line-height: 1.55; }
+        .ps-dialog h2 { font-size: 18px; margin: 0 0 12px; }
+        .ps-dialog p { margin: 0 0 10px; color: var(--text-2); }
+        .ps-dialog .ps-reason { padding: 10px 12px; border-left: 3px solid var(--warning); background: #fef7e0; color: var(--text-1); }
+        .ps-dialog .ps-contact { font-size: 13px; }
+        .ps-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+    </style>
+    <script>
+        (function () {
+            var key = 'payment-suspension-seen-{{ $paymentSuspension->id }}-{{ $paymentSuspension->suspended_at->timestamp }}';
+            var modal = document.getElementById('payment-suspension-modal');
+            if (sessionStorage.getItem(key)) return;
+            modal.hidden = false;
+            var close = function () { modal.hidden = true; sessionStorage.setItem(key, '1'); };
+            document.getElementById('ps-close').addEventListener('click', close);
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+        })();
+    </script>
+@endif
 </body>
 </html>

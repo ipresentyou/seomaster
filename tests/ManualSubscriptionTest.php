@@ -39,6 +39,7 @@ class ManualSubscriptionTest extends TestCase
             '2026_10_30_000001_add_trial_feedback.php',
             '2026_10_31_000001_allow_pending_subscriptions.php',
             '2026_11_02_000001_link_invoices_to_payments.php',
+            '2026_12_28_000001_add_payment_suspension_to_subscriptions.php',
         ] as $migration) {
             (require database_path('migrations/' . $migration))->up();
         }
@@ -130,5 +131,48 @@ class ManualSubscriptionTest extends TestCase
 
         Mail::assertSent(RenewalReminderMail::class, fn ($m) => $m->hasTo($paypal->user->email));
         Mail::assertNotSent(RenewalReminderMail::class, fn ($m) => $m->hasTo($manual->user->email));
+    }
+
+    public function test_payment_suspension_blocks_tools_and_shows_notice(): void
+    {
+        $sub = $this->sub('+10 days');
+        $sub->update([
+            'status' => 'suspended', 'suspended_at' => now(),
+            'suspension_reason' => 'Rechnung RE261065 ist noch offen.',
+        ]);
+        $user = $sub->user->fresh();
+
+        $this->assertFalse($user->hasActiveSubscription());
+        $this->assertTrue($user->paymentSuspendedSubscription()->is($sub));
+        $this->actingAs($user)->get('/test-subscription-gate')
+            ->assertRedirect(route('subscription.index'))
+            ->assertSessionHas('warning', fn ($m) => str_contains($m, 'offenen Rechnung'));
+
+        $page = $this->actingAs($user)->get(route('subscription.index'))->assertOk();
+        $page->assertSee('payment-suspension-modal', false);
+        $page->assertSee('Rechnung RE261065 ist noch offen.');
+        $page->assertSee('Bitte schließe dafür kein neues Abo ab.');
+    }
+
+    public function test_unsuspending_restores_access_and_hides_notice(): void
+    {
+        $sub = $this->sub('+10 days');
+        $sub->update(['status' => 'suspended', 'suspended_at' => now(), 'suspension_reason' => 'offen']);
+        $sub->update(['status' => 'active', 'suspended_at' => null, 'suspension_reason' => null]);
+        $user = $sub->user->fresh();
+
+        $this->assertTrue($user->hasActiveSubscription());
+        $this->assertNull($user->paymentSuspendedSubscription());
+        $this->actingAs($user)->get('/test-subscription-gate')->assertOk();
+        $this->actingAs($user)->get(route('subscription.index'))->assertOk()
+            ->assertDontSee('payment-suspension-modal', false);
+    }
+
+    public function test_paypal_suspension_does_not_show_payment_notice(): void
+    {
+        $sub = $this->sub('+10 days', 'I-PAYPAL123');
+        $sub->update(['status' => 'suspended', 'paypal_status' => 'SUSPENDED']);
+
+        $this->assertNull($sub->user->fresh()->paymentSuspendedSubscription());
     }
 }

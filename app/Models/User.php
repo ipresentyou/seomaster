@@ -181,6 +181,22 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return $this->hasMany(Subscription::class);
     }
 
+    /**
+     * Wegen offener Zahlung gesperrtes Abo – nur, solange kein anderes Abo aktiv ist.
+     */
+    public function paymentSuspendedSubscription(): ?Subscription
+    {
+        if ($this->activeSubscription) {
+            return null;
+        }
+
+        return $this->subscriptions()
+            ->where('status', 'suspended')
+            ->whereNotNull('suspended_at')
+            ->latest('suspended_at')
+            ->first();
+    }
+
     public function activeSubscription(): HasOne
     {
         return $this->hasOne(Subscription::class)

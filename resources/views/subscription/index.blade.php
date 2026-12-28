@@ -218,6 +218,18 @@
 @if (config('paypal.mode') === 'sandbox')
     <p style="padding:16px; margin-bottom:24px; border:1px solid #f59e0b; border-radius:8px; color:var(--text-2);">PayPal läuft derzeit im Testbetrieb. Buchungen verwenden PayPal-Testkonten; es erfolgt keine echte Abbuchung.</p>
 @endif
+@php
+    $suspended = $subscription ? null : auth()->user()->paymentSuspendedSubscription();
+@endphp
+@if($suspended)
+    <div class="alert alert-warning" style="flex-direction:column; align-items:flex-start;">
+        <strong>Zugang vorübergehend gesperrt: {{ $suspended->plan->name ?? 'Abo' }}</strong>
+        <span>Für dein Abonnement ist eine Rechnung noch offen. Nach Zahlungseingang schalten wir deinen Zugang wieder frei. Bitte schließe dafür kein neues Abo ab.</span>
+        @if($suspended->suspension_reason)
+            <span>{!! nl2br(e($suspended->suspension_reason)) !!}</span>
+        @endif
+    </div>
+@endif
 @if($subscription)
 <div class="current-plan-banner">
     <div class="plan-badge-big">
@@ -276,7 +288,7 @@
 @endif
 
 {{-- ── Pricing Toggle ─────────────────────────────────────── --}}
-@if (! $subscription && ! $canStartTrial)
+@if (! $subscription && ! $canStartTrial && ! $suspended)
     <p style="text-align:center; margin-bottom:24px; color:var(--text-2);">Dein Zugang ist derzeit nicht aktiv. Wähle ein Abonnement, um die SEO-Tools weiter zu nutzen. Deine Projekte und Einstellungen bleiben erhalten.</p>
 @endif
 <div class="pricing-header">

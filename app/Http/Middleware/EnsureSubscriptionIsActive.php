@@ -19,6 +19,11 @@ class EnsureSubscriptionIsActive
             return $next($request);
         }
 
+        if (! $user->hasActiveSubscription() && $user->paymentSuspendedSubscription()) {
+            return redirect()->route('subscription.index')
+                ->with('warning', 'Dein Zugang ist wegen einer offenen Rechnung vorübergehend gesperrt. Nach Zahlungseingang schalten wir ihn wieder frei.');
+        }
+
         if (! $user->hasActiveSubscription()) {
             return redirect()->route('subscription.index')
                 ->with('warning', 'Du benötigst ein aktives Abonnement, um SEO-Tools zu nutzen.');

@@ -214,7 +214,7 @@ class SubscriptionResource extends Resource
                     ->requiresConfirmation()
                     ->modalHeading('Abo manuell aktivieren?')
                     ->modalDescription('Das Abo wird auf "aktiv" gesetzt. Nur nutzen wenn PayPal-Webhook fehlgeschlagen ist.')
-                    ->visible(fn(Subscription $s) => ! in_array($s->status, ['active']))
+                    ->visible(fn(Subscription $s) => ! in_array($s->status, ['active']) && ! $s->isPaymentSuspended())
                     ->action(function (Subscription $s) {
                         $s->update([
                             'status'               => 'active',
@@ -225,6 +225,55 @@ class SubscriptionResource extends Resource
                                 : now()->addMonth(),
                         ]);
                         Notification::make()->title('✅ Abo aktiviert')->success()->send();
+                    }),
+
+                // ── Sperren wegen offener Zahlung ─────────────────────────
+                Tables\Actions\Action::make('suspend_payment')
+                    ->label('Sperren (Zahlung offen)')
+                    ->icon('heroicon-o-lock-closed')
+                    ->color('warning')
+                    ->modalHeading('Zugang wegen offener Zahlung sperren?')
+                    ->modalDescription('Die SEO-Tools werden gesperrt. Der Kunde sieht nach dem Login einen Hinweis mit dem Text unten. Projekte und Daten bleiben erhalten.')
+                    ->form([
+                        Forms\Components\Textarea::make('suspension_reason')
+                            ->label('Hinweis an den Kunden')
+                            ->placeholder('z. B. Rechnung RE261065 vom 16.12.2026 ist noch offen.')
+                            ->rows(3)
+                            ->maxLength(1000),
+                    ])
+                    ->visible(fn(Subscription $s) => $s->status === 'active')
+                    ->action(function (Subscription $s, array $data) {
+                        $s->update([
+                            'status'            => 'suspended',
+                            'suspended_at'      => now(),
+                            'suspension_reason' => trim((string) ($data['suspension_reason'] ?? '')) ?: null,
+                        ]);
+                        Notification::make()->title('Zugang gesperrt')->warning()->send();
+                    }),
+
+                // ── Freischalten nach Zahlungseingang ─────────────────────
+                Tables\Actions\Action::make('unsuspend_payment')
+                    ->label('Freischalten (Zahlung erhalten)')
+                    ->icon('heroicon-o-lock-open')
+                    ->color('success')
+                    ->modalHeading('Zahlung erhalten – Zugang freischalten?')
+                    ->form([
+                        Forms\Components\DatePicker::make('current_period_end')
+                            ->label('Laufzeit bis')
+                            ->helperText('Leer lassen = ohne Laufzeitende.')
+                            ->default(fn(Subscription $s) => $s->current_period_end),
+                    ])
+                    ->visible(fn(Subscription $s) => $s->isPaymentSuspended())
+                    ->action(function (Subscription $s, array $data) {
+                        $s->update([
+                            'status'             => 'active',
+                            'suspended_at'       => null,
+                            'suspension_reason'  => null,
+                            'current_period_end' => filled($data['current_period_end'] ?? null)
+                                ? \Illuminate\Support\Carbon::parse($data['current_period_end'])->endOfDay()
+                                : null,
+                        ]);
+                        Notification::make()->title('✅ Zugang freigeschaltet')->success()->send();
                     }),
 
                 // ── Manuell kündigen ──────────────────────────────────────
