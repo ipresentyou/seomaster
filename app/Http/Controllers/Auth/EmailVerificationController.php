@@ -26,6 +26,19 @@ class EmailVerificationController extends Controller
     }
 
     /**
+     * Ob die E-Mail inzwischen bestätigt wurde – z. B. über den Link in einem anderen Browser.
+     */
+    public function status(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $verified = $request->user()->hasVerifiedEmail();
+
+        return response()->json([
+            'verified' => $verified,
+            'redirect' => $verified ? route('dashboard') . '?verified=1' : null,
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    /**
      * Mark email as verified from the signed URL in the email.
      */
     public function verify(Request $request, int $id, string $hash)

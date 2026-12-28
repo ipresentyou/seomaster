@@ -37,6 +37,10 @@
         </div>
     </div>
 
+    <p id="verify-waiting" style="font-size: 12px; color: var(--text-3); text-align: center; margin: -12px 0 20px;">
+        Diese Seite geht automatisch weiter, sobald du den Link geklickt hast – auch wenn er sich in einem anderen Browser oder auf dem Handy öffnet.
+    </p>
+
     {{-- Resend --}}
     <form method="POST" action="{{ route('verification.send') }}">
         @csrf
@@ -60,5 +64,25 @@
             Abmelden
         </button>
     </form>
+
+    <script>
+        (function () {
+            var url = @json(route('verification.status'));
+            var started = Date.now(), maxMs = 30 * 60 * 1000, busy = false, timer;
+            function check() {
+                if (busy || document.hidden) return;
+                if (Date.now() - started > maxMs) { clearInterval(timer); return; }
+                busy = true;
+                fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (d) { if (d && d.verified && d.redirect) window.location.assign(d.redirect); })
+                    .catch(function () {})
+                    .finally(function () { busy = false; });
+            }
+            timer = setInterval(check, 5000);
+            document.addEventListener('visibilitychange', check);
+            window.addEventListener('focus', check);
+        })();
+    </script>
 
 </x-layouts.guest>

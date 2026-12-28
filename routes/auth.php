@@ -44,6 +44,10 @@ Route::middleware('auth')->group(function () {
 
     // Email Verification
     Route::get('/email/verify',          [EmailVerificationController::class, 'notice'])->name('verification.notice');
+    // Wird von der Hinweisseite abgefragt, um nach Bestätigung (auch in anderem Browser) weiterzuleiten.
+    Route::get('/email/verify/status',   [EmailVerificationController::class, 'status'])
+        ->middleware('throttle:30,1')
+        ->name('verification.status');
     Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])
         ->middleware('throttle:6,1')
         ->name('verification.send');
